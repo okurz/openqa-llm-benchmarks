@@ -11,6 +11,7 @@ authors = [{ name = "Oliver Kurz" }]
 dev = [
     "httpx",
     "pytest",
+    "pytest-cov",
     "pytest-mock",
     "pytest-subtests",
     "ruff==0.17.7",
