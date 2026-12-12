@@ -21,6 +21,24 @@ LABELS = ("product", "test")
 ARMS = ("candidate", "control")
 NEAR_TIE = 2
 LOG_DIR = Path("~/.cache/openqa-llm-benchmarks/analysis_grounding").expanduser()
+OPENQA_URL = "https://openqa.opensuse.org"
+PROGRESS_URL = "https://progress.opensuse.org"
+BUGZILLA_URL = "https://bugzilla.suse.com"
+
+
+def job_link(job_id: int) -> str:
+    """Return the job as a clickable Markdown link."""
+    return f"[{job_id}]({OPENQA_URL}/tests/{job_id})"
+
+
+def ticket_link(reference: str) -> str:
+    """Return a ticket reference as a clickable Markdown link, keeping the text unchanged."""
+    prefix, _, number = reference.partition("#")
+    if prefix == "poo" and number.isdigit():
+        return f"[{reference}]({PROGRESS_URL}/issues/{number})"
+    if prefix in {"boo", "bsc"} and number.isdigit():
+        return f"[{reference}]({BUGZILLA_URL}/show_bug.cgi?id={number})"
+    return reference
 
 
 def load_run(path: str) -> tuple[dict[int, dict[str, str]], dict[str, Any]]:
@@ -69,6 +87,12 @@ def undecided(judged: list[dict[str, Any]], limit: int = 0) -> list[int]:
     return jobs[:limit] if limit else jobs
 
 
+def ticket_cell(entry: dict[str, Any]) -> str:
+    """Return the entry's ticket as a link, or a plain marker when it has none."""
+    reference = str(entry.get("reference") or "")
+    return ticket_link(reference) if reference else "no ticket"
+
+
 def format_sheet(
     chosen: list[int],
     comments: dict[int, dict[str, str]],
@@ -92,15 +116,18 @@ def format_sheet(
         entry = entries.get(job_id, {})
         judge_row = judged.get(job_id, {})
         size = sizes.get(job_id)
+        reference = str(entry.get("reference", ""))
         lines.append(
-            f"| {index} | {job_id} | {entry.get('reference', '-')} | {entry.get('ground_truth', '-')} "
-            f"| {round(size / 1024) if size else 'n/a'} | {judge_row.get('outcome', '-')} "
-            f"| {judge_row.get('score_delta', '-')} |"
+            f"| {index} | {job_link(job_id)} | {ticket_link(reference) if reference else '-'} "
+            f"| {entry.get('ground_truth', '-')} | {round(size / 1024) if size else 'n/a'} "
+            f"| {judge_row.get('outcome', '-')} | {judge_row.get('score_delta', '-')} |"
         )
+    lines.extend(["", "## Your verdicts", "", "| # | Job | Winner (candidate / control / tie) |", "|---|---|---|"])
+    lines.extend(f"| {index} | {job_link(job_id)} | |" for index, job_id in enumerate(chosen, start=1))
     for index, job_id in enumerate(chosen, start=1):
         lines.extend([
             "",
-            f"## {index}. Job {job_id} ({entries.get(job_id, {}).get('reference', 'no ticket')})",
+            f"## {index}. Job {job_link(job_id)} ({ticket_cell(entries.get(job_id, {}))})",
             "",
             "winner: ",
             "",

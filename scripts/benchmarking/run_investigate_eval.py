@@ -77,6 +77,7 @@ class JobResult:
     summary: str
     error: str | None
     comment: str = ""
+    cut: bool = False
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,7 @@ class InvestigateSettings:
     job_timeout_sec: int = DEFAULT_JOB_TIMEOUT_SEC
     llm_timeout_sec: int = DEFAULT_LLM_TIMEOUT_SEC
     retries: int = DEFAULT_RETRIES
+    extra_args: tuple[str, ...] = ()
 
 
 def _unquoted_lines(region: str) -> str:
@@ -136,8 +138,14 @@ def _elapsed(start: float) -> float:
     return round(time.monotonic() - start, 2)
 
 
-def investigate_job(job_id: int, settings: InvestigateSettings) -> tuple[str | None, str, str, float, str | None]:
-    """Run openqa-llm-investigate for one job; return (verdict, summary, comment, duration_sec, error)."""
+CUT_RE = re.compile(r"cut to fit|raise --context-tokens", re.IGNORECASE)
+
+
+def investigate_job(job_id: int, settings: InvestigateSettings) -> tuple[str | None, str, str, float, str | None, bool]:
+    """Return (verdict, summary, comment, duration_sec, error, cut) for one job.
+
+    `cut` is True when the tool logged that the analysis was shortened to fit its input budget.
+    """
     cmd = [
         settings.script_path,
         OPENQA_TEST_URL.format(job_id=job_id),
@@ -151,6 +159,7 @@ def investigate_job(job_id: int, settings: InvestigateSettings) -> tuple[str | N
         str(settings.llm_timeout_sec),
         "--retries",
         str(settings.retries),
+        *settings.extra_args,
     ]
     start = time.monotonic()
     try:
@@ -163,20 +172,20 @@ def investigate_job(job_id: int, settings: InvestigateSettings) -> tuple[str | N
         )
     except subprocess.TimeoutExpired:
         message = f"timed out after {settings.job_timeout_sec}s"
-        return None, "", "", _elapsed(start), message
+        return None, "", "", _elapsed(start), message, False
     except OSError as err:
         message = f"execution failed: {err}"
-        return None, "", "", _elapsed(start), message
+        return None, "", "", _elapsed(start), message, False
 
     duration = _elapsed(start)
     if proc.returncode != 0:
         last_line = (proc.stderr.strip().splitlines() or ["no stderr"])[-1]
-        return None, "", "", duration, f"exit code {proc.returncode}: {last_line}"
+        return None, "", "", duration, f"exit code {proc.returncode}: {last_line}", bool(CUT_RE.search(proc.stderr))
 
     verdict, summary, comment = parse_verdict_output(proc.stdout)
     if not comment:
-        return None, "", "", duration, "no investigation summary in output"
-    return verdict, summary, comment, duration, None
+        return None, "", "", duration, "no investigation summary in output", False
+    return verdict, summary, comment, duration, None, bool(CUT_RE.search(proc.stderr))
 
 
 def tool_revision(script_path: str) -> str:
@@ -259,7 +268,7 @@ def run_dataset(
         ground_truth = entry["ground_truth"]
         baseline = entry.get("baseline_verdict", entry.get("llm_verdict"))
         logger.info("[%d/%d] Investigating job %d...", idx, total, job_id)
-        verdict, summary, comment, duration, error = investigate_job(job_id, settings)
+        verdict, summary, comment, duration, error, cut = investigate_job(job_id, settings)
         result = JobResult(
             job_id=job_id,
             test_name=entry.get("test_name", ""),
@@ -272,6 +281,7 @@ def run_dataset(
             summary=summary,
             error=error,
             comment=comment,
+            cut=cut,
         )
         results.append(result)
         if on_result is not None:

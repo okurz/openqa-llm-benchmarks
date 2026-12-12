@@ -10,11 +10,13 @@ from pathlib import Path
 
 from scripts.benchmarking.build_human_sheet import (
     format_sheet,
+    job_link,
     load_entries,
     load_run,
     log_size,
     main,
     stratified_sample,
+    ticket_link,
     undecided,
 )
 
@@ -98,8 +100,37 @@ class TestLoaders(unittest.TestCase):
             assert log_size(1, Path(tmp)) == 42
 
 
+class TestLinks(unittest.TestCase):
+    """A job and every ticket are clickable, so a reader can check the evidence."""
+
+    @staticmethod
+    def test_job_link_points_at_the_test_url() -> None:
+        assert job_link(6243160) == "[6243160](https://openqa.opensuse.org/tests/6243160)"
+
+    @staticmethod
+    def test_progress_reference_links_to_the_issue() -> None:
+        assert ticket_link("poo#210528") == "[poo#210528](https://progress.opensuse.org/issues/210528)"
+
+    @staticmethod
+    def test_bugzilla_references_link_to_the_bug() -> None:
+        assert ticket_link("boo#1170723") == "[boo#1170723](https://bugzilla.suse.com/show_bug.cgi?id=1170723)"
+        assert ticket_link("bsc#1264977") == "[bsc#1264977](https://bugzilla.suse.com/show_bug.cgi?id=1264977)"
+
+    @staticmethod
+    def test_unknown_reference_stays_plain_text() -> None:
+        assert ticket_link("no ticket") == "no ticket"
+
+
 class TestFormat(unittest.TestCase):
     """Every chosen pair carries both comments and an empty winner line."""
+
+    @staticmethod
+    def test_sheet_links_the_job_and_the_ticket() -> None:
+        comments = {1: {"candidate": "c1", "control": "k1"}}
+        sheet = format_sheet([1], comments, {1: entry(1, "product")}, {1: 2048}, {})
+        assert "https://openqa.opensuse.org/tests/1" in sheet
+        assert "https://progress.opensuse.org/issues/1" in sheet
+        assert "## Your verdicts" in sheet
 
     @staticmethod
     def test_sheet_has_one_winner_line_per_pair() -> None:

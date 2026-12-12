@@ -117,10 +117,10 @@ class TestRun(unittest.TestCase):
             dataset.write_text(json.dumps({"entries": ENTRIES}), encoding="utf-8")
             seen: list[tuple[int, str]] = []
 
-            def fake(job_id: int, settings: object) -> tuple[str | None, str, str, float, str | None]:
+            def fake(job_id: int, settings: object) -> tuple[str | None, str, str, float, str | None, bool]:
                 arm = "candidate" if "cand" in settings.llm_url else "control"  # type: ignore[attr-defined]
                 seen.append((job_id, arm))
-                return "product", "s", HEADER.format(label="Product bug"), 5.0, None
+                return "product", "s", HEADER.format(label="Product bug"), 5.0, None, False
 
             with (
                 patch("scripts.benchmarking.run_paired_eval.investigate_job", side_effect=fake),
@@ -149,6 +149,42 @@ class TestRun(unittest.TestCase):
             for arm in sorted(["candidate", "control"])  # type: ignore[misc]
         ] + [(11, arm) for arm in sorted(["candidate", "control"])]
         assert payload["summary"]["candidate"]["answered"] == 2
+
+    @staticmethod
+    def test_variants_file_runs_every_variant() -> None:
+        variants = [
+            {"name": "gemma-small", "url": "http://g/v1", "model": "gemma", "args": []},
+            {"name": "gemma-large", "url": "http://g/v1", "model": "gemma", "args": ["--context-tokens", "120000"]},
+            {"name": "qwen-large", "url": "http://q/v1", "model": "qwen", "args": ["--context-tokens", "120000"]},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            dataset = Path(tmp) / "dataset.json"
+            variants_file = Path(tmp) / "variants.json"
+            output = Path(tmp) / "run.json"
+            dataset.write_text(json.dumps({"entries": ENTRIES}), encoding="utf-8")
+            variants_file.write_text(json.dumps(variants), encoding="utf-8")
+
+            def fake(job_id: int, settings: object) -> tuple[str | None, str, str, float, str | None, bool]:
+                return "product", "s", "c", 5.0, None, settings.extra_args == ("--context-tokens", "120000")
+
+            with (
+                patch("scripts.benchmarking.run_paired_eval.investigate_job", side_effect=fake),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                rc = main([
+                    "--dataset",
+                    str(dataset),
+                    "--variants",
+                    str(variants_file),
+                    "--output",
+                    str(output),
+                ])
+            payload = json.loads(output.read_text(encoding="utf-8"))
+        assert rc == 0
+        assert len(payload["jobs"]) == 6
+        assert {row["arm"] for row in payload["jobs"]} == {"gemma-small", "gemma-large", "qwen-large"}
+        assert {row["cut"] for row in payload["jobs"] if row["arm"] != "gemma-small"} == {True}
+        assert set(payload["summary"]) == {"gemma-small", "gemma-large", "qwen-large"}
 
     @staticmethod
     def test_invalid_dataset_exits_nonzero() -> None:

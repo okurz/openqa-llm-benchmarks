@@ -276,7 +276,7 @@ class TestInvestigateJob(unittest.TestCase):
     @staticmethod
     def test_success_returns_verdict_summary_comment_and_duration() -> None:
         with patch("subprocess.run", return_value=completed(stdout=HEADER.format(label="Infrastructure problem"))):
-            verdict, summary, comment, duration, error = investigate_job(123, SETTINGS)
+            verdict, summary, comment, duration, error, _cut = investigate_job(123, SETTINGS)
         assert verdict == "infra"
         assert "console/boot" in summary
         assert comment.startswith("**LLM Investigation summary:**")
@@ -287,7 +287,7 @@ class TestInvestigateJob(unittest.TestCase):
     def test_unparsed_class_is_an_answer_not_an_error() -> None:
         stdout = "**LLM Investigation summary:**\n\n* **boot:** failed\n\nNo class named."
         with patch("subprocess.run", return_value=completed(stdout=stdout)):
-            verdict, _summary, comment, _duration, error = investigate_job(123, SETTINGS)
+            verdict, _summary, comment, _duration, error, _cut = investigate_job(123, SETTINGS)
         assert verdict is None
         assert error is None
         assert comment == stdout
@@ -311,6 +311,24 @@ class TestInvestigateJob(unittest.TestCase):
             "--retries",
             "1",
         ]
+
+    @staticmethod
+    def test_extra_args_are_appended_and_a_cut_is_reported() -> None:
+        settings = InvestigateSettings(SCRIPT, LLM_URL, LLM_MODEL, extra_args=("--context-tokens", "120000"))
+        stderr = "WARNING openqa-llm-investigate: Failure analysis cut to fit 30720 input tokens"
+        with patch(
+            "subprocess.run", return_value=completed(stdout=HEADER.format(label="Test issue"), stderr=stderr)
+        ) as mock_run:
+            _verdict, _summary, _comment, _duration, error, cut = investigate_job(1, settings)
+        assert mock_run.call_args.args[0][-2:] == ["--context-tokens", "120000"]
+        assert error is None
+        assert cut is True
+
+    @staticmethod
+    def test_no_cut_warning_means_not_cut() -> None:
+        with patch("subprocess.run", return_value=completed(stdout=HEADER.format(label="Test issue"))):
+            _verdict, _summary, _comment, _duration, _error, cut = investigate_job(1, SETTINGS)
+        assert cut is False
 
     @staticmethod
     def test_llm_budget_is_passed_through() -> None:
@@ -355,7 +373,7 @@ class TestInvestigateJob(unittest.TestCase):
                     mock_run.reset_mock(side_effect=True, return_value=True)
                     mock_run.side_effect = case["side_effect"]
                     mock_run.return_value = case["return_value"]
-                    verdict, summary, _comment, _duration, error = investigate_job(123, settings)
+                    verdict, summary, _comment, _duration, error, _cut = investigate_job(123, settings)
                     assert verdict is None
                     assert not summary
                     assert error is not None

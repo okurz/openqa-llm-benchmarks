@@ -70,10 +70,11 @@ def load_rows(path: str | Path) -> dict[tuple[int, str], dict[str, Any]]:
     return {row_key(row): row for row in payload.get("jobs", [])}
 
 
-def arm_order(seed: int, job_id: int) -> list[str]:
-    """Return the arm order for one job: deterministic per job, balanced by the seed."""
+def arm_order(seed: int, job_id: int, names: tuple[str, ...] = ("candidate", "control")) -> list[str]:
+    """Return the arm order for one job: deterministic per job, rotated by the seed."""
     digest = hashlib.sha256(f"{seed}:{job_id}".encode()).digest()
-    return ["control", "candidate"] if digest[0] % 2 else ["candidate", "control"]
+    offset = digest[0] % len(names)
+    return list(names[offset:]) + list(names[:offset])
 
 
 @dataclass(frozen=True)
@@ -95,13 +96,13 @@ def run_pairs(
     rows = dict(recorded)
     for index, entry in enumerate(entries, start=1):
         job_id = int(entry["job_id"])
-        order = arm_order(config.seed, job_id)
+        order = arm_order(config.seed, job_id, tuple(config.settings))
         for arm in order:
             if (job_id, arm) in rows:
                 continue
             logger.info("[%d/%d] job %d arm %s", index, len(entries), job_id, arm)
             started = time.time()
-            verdict, summary, comment, duration, error = investigate_job(job_id, config.settings[arm])
+            verdict, summary, comment, duration, error, cut = investigate_job(job_id, config.settings[arm])
             row = asdict(
                 JobResult(
                     job_id=job_id,
@@ -115,6 +116,7 @@ def run_pairs(
                     summary=summary,
                     error=error,
                     comment=comment,
+                    cut=cut,
                 )
             )
             row |= {
@@ -131,7 +133,7 @@ def run_pairs(
 def summarise(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """Return per-arm answered, error, median and p90 latency."""
     summary: dict[str, Any] = {}
-    for arm in ("candidate", "control"):
+    for arm in sorted({str(row["arm"]) for row in rows}):
         arm_rows = [row for row in rows if row["arm"] == arm]
         answered = [row for row in arm_rows if row.get("error") is None]
         durations = sorted(float(row["duration_sec"]) for row in answered)
@@ -162,10 +164,14 @@ def positive_int(value: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True)
-    parser.add_argument("--candidate-url", required=True, help="Chat completions endpoint of the candidate")
-    parser.add_argument("--candidate-model", required=True)
-    parser.add_argument("--control-url", required=True, help="Chat completions endpoint of the control")
-    parser.add_argument("--control-model", required=True)
+    parser.add_argument("--candidate-url", help="Chat completions endpoint of the candidate")
+    parser.add_argument("--candidate-model")
+    parser.add_argument("--control-url", help="Chat completions endpoint of the control")
+    parser.add_argument("--control-model")
+    parser.add_argument(
+        "--variants",
+        help="JSON list of {name, url, model, args} variants; each is one arm of the run",
+    )
     parser.add_argument("--output", required=True)
     parser.add_argument("--script-path", default=DEFAULT_SCRIPT_PATH)
     parser.add_argument("--job-timeout", type=positive_int, default=DEFAULT_JOB_TIMEOUT_SEC)
@@ -181,30 +187,32 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, TypeError, ValueError):
         logger.exception("Invalid dataset %s", args.dataset)
         return 1
+    variants = (
+        json.loads(Path(args.variants).read_text(encoding="utf-8"))
+        if args.variants
+        else [
+            {"name": "candidate", "url": args.candidate_url, "model": args.candidate_model, "args": []},
+            {"name": "control", "url": args.control_url, "model": args.control_model, "args": []},
+        ]
+    )
     settings = {
-        "candidate": InvestigateSettings(
+        variant["name"]: InvestigateSettings(
             args.script_path,
-            args.candidate_url,
-            args.candidate_model,
+            variant["url"],
+            variant["model"],
             job_timeout_sec=args.job_timeout,
             llm_timeout_sec=args.llm_timeout,
             retries=args.retries,
-        ),
-        "control": InvestigateSettings(
-            args.script_path,
-            args.control_url,
-            args.control_model,
-            job_timeout_sec=args.job_timeout,
-            llm_timeout_sec=args.llm_timeout,
-            retries=args.retries,
-        ),
+            extra_args=tuple(variant.get("args") or ()),
+        )
+        for variant in variants
     }
     metadata = {
         "dataset": args.dataset,
         "seed": args.seed,
         "arms": {
-            "candidate": {"url": args.candidate_url, "model": args.candidate_model},
-            "control": {"url": args.control_url, "model": args.control_model},
+            variant["name"]: {"url": variant["url"], "model": variant["model"], "args": variant.get("args") or []}
+            for variant in variants
         },
         "script_path": args.script_path,
         "script_digest": script_digest(args.script_path),
