@@ -1,0 +1,58 @@
+# LLM failure-triage deployment record
+
+What the o3 LLM investigation backend runs and which candidates were measured and not adopted. This
+page keeps the deployment facts and the decisions that rest on them; the datasets, the harness and the
+measurement records are beside it under `docs/benchmarks/` and `scripts/benchmarking/`.
+
+## Current state
+
+Production runs `unsloth/gemma-4-26B-A4B-it-GGUF:UD-Q4_K_M` on the dedicated workers w26/w27 on the
+floating `ghcr.io/ggml-org/llama.cpp:server` tag, 64 threads, 65536 context, `q8_0` KV cache,
+`--no-mmproj`, `--temp 1.0 --top-p 0.95 --top-k 64`. No candidate measured so far beat it, so the quadlet
+is unchanged.
+
+The runner build changed on 2026-12-04: the floating tag was pulled from build `b8740-e34f04215` to
+`b12977-1579b0254` on both hosts, each unit restarted, and the path verified through the `o3-llm`
+gateway. The 51.2% reference below was measured on the retired build, so it is a historical figure until
+the incumbent is re-measured on `b12977`. The 56.0% and 41.7% baselines are properties of the labelled
+sample and do not move with the runner.
+
+## Reference verdict quality
+
+[verdict_dataset_v2.md](benchmarks/verdict_dataset_v2.md): **51.2% [40.5, 60.7]** over 84 audited
+tickets, 82 of 84 answered, 2 jobs lost to the harness timeout, 235 s median per investigation. The trivial
+baselines on the same sample are 56.0% for a constant `Test issue` answer and 41.7% for a constant
+`Product bug` answer.
+
+The 62.0% (31/50) that earlier records quote is the 7-ticket tracker-label sample, not the model: on
+ticket-diverse audited labels the incumbent does not reach the constant-answer baseline. The audited
+dataset supersedes every verdict figure measured on the 50-row sample.
+
+## Candidates
+
+| Candidate | Outcome | Deciding measurement | Record |
+|---|---|---|---|
+| `gemma-4-26B-A4B-it:UD-Q4_K_M` | **deployed** | 51.2% on 84 audited tickets, 235 s median | [verdict_dataset_v2.md](benchmarks/verdict_dataset_v2.md) |
+| `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` | **adopted, rollout pending** | 60.7% on 84 audited tickets against 42.9% for the same-build control, paired +17.9 CI [+6.0, +31.0], 195.6 s median | [qwen4_35b_a3b.md](benchmarks/qwen4_35b_a3b.md) |
+| `gemma-4-E4B-it:UD-IQ2_M` | replaced | 44.0% (22/50) as the previous production model | [model_variations_benchmark.md](benchmarks/model_variations_benchmark.md) |
+| `gemma-4-26B-A4B-it` `UD-IQ2_M`, `UD-Q8_0` | not adopted | 64.0% equals the constant-answer ceiling; `Q8_0` doubles footprint for no gain | [model_variations_benchmark.md](benchmarks/model_variations_benchmark.md) |
+| `Ornith-1.5-9B-GSQ-RCO` `IQ3_M` | rejected | 16.0% (4/25), 322.8 s median, 8/25 at the runner timeout | [ornith_9b_gsq_rco.md](benchmarks/ornith_9b_gsq_rco.md) |
+| `Swift-1.5-Qwen3.8-27B` `IQ3_S` | rejected | 18.7 tok/s prefill on 5k-11k-token logs | [swift_qwen38_27b.md](benchmarks/swift_qwen38_27b.md) |
+| `Inkling-2-Mini` `UD-Q4_K_M` (Mainline_Support, looped) | rejected | 50.0% against 51.2%, paired CI [-13.1, +11.9] over 84 tickets, 1.6x slower and 7 against 2 jobs lost to the timeout | [inkling2_mini.md](benchmarks/inkling2_mini.md), [verdict_dataset_v2.md](benchmarks/verdict_dataset_v2.md) |
+| `SenseNova-Loop-9B` | not started | no upstream `llama.cpp` support (ggml-org/llama.cpp#31571) | tracked in the [`openQA-tasks`](https://github.com/okurz/openQA-tasks) plan repository |
+| gemma-4 MTP draft head | not adopted | 1.81x decode and 63% acceptance, but greedy outputs diverge from a draftless control | [gemma4_mtp_qat.md](benchmarks/gemma4_mtp_qat.md) |
+| gemma-4 QAT weights | not adopted | 13.27 vs 15.78 GiB and 1.15-1.23x decode, but accuracy not separable from the single-class collapse | [gemma4_mtp_qat.md](benchmarks/gemma4_mtp_qat.md) |
+
+## The collapse that governs the next step
+
+The tool answers `Product bug` on 66 of 84 audited rows against 35 product tickets, and it did the same on
+the 50-row sample, so the single-class collapse is not a property of either sample: on build `b12977` the
+incumbent answered `Product bug` on 64 of 84. A rule-based fix was
+tried and reverted at 28/50. The Qwen4 candidate spreads its answers 42/39/3 on the same 84 tickets and
+scores 60.7%, so the collapse is at least partly a property of the incumbent rather than of the task.
+What would move the number further is evidence the tool does not fetch today — a
+known-issues lookup or the culprit module from the ticket — or a classification policy that reweights the
+three classes.
+
+Host facts, image builds and quadlet flags measured per candidate are in
+[SPEC-cpu-llm-benchmarking.md](spec/SPEC-cpu-llm-benchmarking.md).

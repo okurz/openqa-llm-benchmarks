@@ -6,8 +6,10 @@ o3 should run, resting on a measured number instead of a single job's impression
 
 ## What is here
 
-- [`docs/benchmarks/README.md`](docs/benchmarks/README.md) — the index: current production model, the
-  numbers that may be quoted, the withdrawn ones, and the deciding measurement for every candidate.
+- [`docs/deployment.md`](docs/deployment.md) — what o3 runs now, the reference verdict quality, and the
+deciding measurement for every candidate that was measured.
+- [`docs/benchmarks/README.md`](docs/benchmarks/README.md) — the index of the individual reports, with
+their verdict caveat and the tool revisions they cite.
 - `docs/benchmarks/` — the individual measurement records.
 - `docs/intent/`, `docs/spec/`, `docs/research/` — the goal, the design, and the background reads.
 - `scripts/benchmarking/` — the harness. `deploy_candidate.sh` starts and stops an isolated candidate
