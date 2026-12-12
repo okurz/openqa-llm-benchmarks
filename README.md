@@ -38,3 +38,6 @@ and the earlier `os-autoinst/o3-config` pull requests #1 and #2, none of which w
 not `/etc` configuration and not a small openQA helper script. The reports keep the numbers and prose
 they were written with; host names in the records are neutralised where the measurement does not need
 them.
+
+The request behind the work is https://progress.opensuse.org/issues/210528, a more capable model for the
+CPU-only backend on o3.
