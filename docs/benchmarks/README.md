@@ -6,6 +6,7 @@
 - [gemma_26b_a4b.md](gemma_26b_a4b.md), [model_variations_benchmark.md](model_variations_benchmark.md), [ornith_9b_gsq_rco.md](ornith_9b_gsq_rco.md) and [swift_qwen38_27b.md](swift_qwen38_27b.md): the candidate record — the incumbent's baseline, the quantisation and context-size variations, and the two candidates that were measured and rejected.
 - [recent_jobs_ticket_crosscheck.md](recent_jobs_ticket_crosscheck.md): Qwen4 GSQ-RCO and UD-Q4_K_M on 19 recent o3 jobs, each comment read against the Progress ticket that names the failure.
 - [overnight_load_footprint_eval.md](overnight_load_footprint_eval.md): the same two arms on 191 recent jobs, with host load, RSS, tokens and per-request time alongside the ticket comparison.
+- [gemma_vs_qwen4_large_context.md](gemma_vs_qwen4_large_context.md): Gemma, Qwen4 UD-Q4_K_M and GSQ-RCO on 30 long-log jobs at the tool's 32k input budget and at 120k; the budget never bound.
 - [inkling2_mini.md](inkling2_mini.md) and [inkling2_mini_verdict.md](inkling2_mini_verdict.md): the looped-`inkling2_loop` candidate — throughput, deployment and effort handling, and its quality replay against a same-build control.
 
 ## Verdict reference caveat
