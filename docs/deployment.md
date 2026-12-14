@@ -14,8 +14,9 @@ architecture), 64 threads, 131072 context, `q8_0` KV cache, `--cache-ram 65536`,
 `TimeoutStartSec`.
 
 The switch ran on 2026-12-14, w26 at 17:40 UTC and w27 at 19:31 UTC, each after a spare-port rehearsal
-and a byte-exact pre-pull. Three investigations that landed afterwards were read against their jobs and
-judged correct; that is the first production evidence for the model, not a new ranking.
+and a byte-exact pre-pull. Seven investigations that landed within the next four hours were read against
+their jobs and judged correct, one of them answered by w27 while it still ran Gemma; that is the first
+production evidence for the model, not a new ranking.
 
 The 131072 context is capacity, not behaviour: `openqa-llm-investigate` still cuts its prompt to a
 32768-token budget and the gateway keeps its 600 s `proxy_read_timeout`, so today's requests send the
