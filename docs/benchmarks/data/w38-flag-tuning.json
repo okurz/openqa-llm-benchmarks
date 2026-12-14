@@ -1,0 +1,319 @@
+{
+  "host": "w38",
+  "image": "ghcr.io/ggml-org/llama.cpp@sha256:a43fd2e2f8bb0caf7cf5ba80cbd017e4ba350ee72cfa91dcde8777b6950b444b",
+  "model": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS + BF16 ngram table",
+  "stage1_paired_8k": {
+    "V1": [
+      {
+        "pair": 1,
+        "decode_ratio": 0.9966,
+        "prefill_ratio": 0.9996
+      },
+      {
+        "pair": 2,
+        "decode_ratio": 1.0291,
+        "prefill_ratio": 0.9913
+      }
+    ],
+    "V2": [
+      {
+        "pair": 1,
+        "decode_ratio": 0.9696,
+        "prefill_ratio": 0.992
+      },
+      {
+        "pair": 2,
+        "decode_ratio": 1.026,
+        "prefill_ratio": 1.0074
+      }
+    ],
+    "V3": [
+      {
+        "pair": 1,
+        "decode_ratio": 1.011,
+        "prefill_ratio": 0.9495
+      },
+      {
+        "pair": 2,
+        "decode_ratio": 1.0358,
+        "prefill_ratio": 0.9136
+      }
+    ],
+    "V4": [
+      {
+        "pair": 1,
+        "decode_ratio": 0.9728,
+        "prefill_ratio": 0.9123
+      },
+      {
+        "pair": 2,
+        "decode_ratio": 0.9695,
+        "prefill_ratio": 0.904
+      }
+    ],
+    "V5": [
+      {
+        "pair": 1,
+        "decode_ratio": 0.9558,
+        "prefill_ratio": 0.9541
+      },
+      {
+        "pair": 2,
+        "decode_ratio": 1.0474,
+        "prefill_ratio": 1.0566
+      }
+    ],
+    "V6": [
+      {
+        "pair": 1,
+        "decode_ratio": 1.0851,
+        "prefill_ratio": 0.9964
+      },
+      {
+        "pair": 2,
+        "decode_ratio": 1.1616,
+        "prefill_ratio": 0.9665
+      }
+    ],
+    "V7": [
+      {
+        "pair": 1,
+        "decode_ratio": 0.712,
+        "prefill_ratio": 0.974
+      },
+      {
+        "pair": 2,
+        "decode_ratio": 0.787,
+        "prefill_ratio": 0.9556
+      }
+    ],
+    "V8": [
+      {
+        "pair": 1,
+        "decode_ratio": 0.8473,
+        "prefill_ratio": 1.0189
+      },
+      {
+        "pair": 2,
+        "decode_ratio": 0.907,
+        "prefill_ratio": 0.9811
+      }
+    ],
+    "V9": [
+      {
+        "pair": 1,
+        "decode_ratio": 1.0206,
+        "prefill_ratio": 1.0532
+      },
+      {
+        "pair": 2,
+        "decode_ratio": 1.0168,
+        "prefill_ratio": 0.9796
+      }
+    ],
+    "V10": [
+      {
+        "pair": 1,
+        "decode_ratio": 0.9778,
+        "prefill_ratio": 1.0332
+      },
+      {
+        "pair": 2,
+        "decode_ratio": 1.0016,
+        "prefill_ratio": 0.9925
+      }
+    ],
+    "V11": [
+      {
+        "pair": 1,
+        "decode_ratio": 1.0126,
+        "prefill_ratio": 1.0614
+      },
+      {
+        "pair": 2,
+        "decode_ratio": 1.0286,
+        "prefill_ratio": 1.0305
+      }
+    ],
+    "V12": [
+      {
+        "pair": 1,
+        "decode_ratio": 1.226,
+        "prefill_ratio": 0.9758
+      },
+      {
+        "pair": 2,
+        "decode_ratio": 1.2636,
+        "prefill_ratio": 1.0295
+      }
+    ]
+  },
+  "stage2_full_bench": {
+    "b0": {
+      "1000": {
+        "prefill": 128.1,
+        "decode": 42.1
+      },
+      "5000": {
+        "prefill": 113.9,
+        "decode": 25.4
+      },
+      "11000": {
+        "prefill": 97.8,
+        "decode": 33.2
+      }
+    },
+    "v1": {
+      "1000": {
+        "prefill": 107.9,
+        "decode": 38.3
+      },
+      "5000": {
+        "prefill": 114.2,
+        "decode": 26.8
+      },
+      "11000": {
+        "prefill": 110.8,
+        "decode": 38.7
+      }
+    },
+    "v6": {
+      "1000": {
+        "prefill": 132.3,
+        "decode": 39.6
+      },
+      "5000": {
+        "prefill": 126.5,
+        "decode": 32.3
+      },
+      "11000": {
+        "prefill": 117.3,
+        "decode": 38.5
+      }
+    },
+    "v12": {
+      "1000": {
+        "prefill": 139.3,
+        "decode": 44.4
+      },
+      "5000": {
+        "prefill": 132.1,
+        "decode": 38.1
+      },
+      "11000": {
+        "prefill": 119.2,
+        "decode": 34.1
+      }
+    },
+    "v13": {
+      "1000": {
+        "prefill": 137.0,
+        "decode": 43.5
+      },
+      "5000": {
+        "prefill": 135.7,
+        "decode": 30.7
+      },
+      "11000": {
+        "prefill": 118.8,
+        "decode": 41.2
+      }
+    },
+    "v14": {
+      "1000": {
+        "prefill": 132.7,
+        "decode": 42.5
+      },
+      "5000": {
+        "prefill": 120.8,
+        "decode": 27.4
+      },
+      "11000": {
+        "prefill": 103.0,
+        "decode": 38.0
+      }
+    },
+    "v15": {
+      "1000": {
+        "prefill": 127.1,
+        "decode": 39.0
+      },
+      "5000": {
+        "prefill": 117.1,
+        "decode": 34.0
+      },
+      "11000": {
+        "prefill": 108.8,
+        "decode": 29.6
+      }
+    }
+  },
+  "mtp_long_prompt": {
+    "1700": {
+      "A": {
+        "prefill": 156.065,
+        "decode": 46.06
+      },
+      "B": {
+        "prefill": 149.86,
+        "decode": 43.825
+      },
+      "decode_ratio_B_over_A": 0.9515,
+      "prefill_ratio_B_over_A": 0.9602
+    },
+    "8000": {
+      "A": {
+        "prefill": 142.45999999999998,
+        "decode": 39.78
+      },
+      "B": {
+        "prefill": 137.215,
+        "decode": 38.69499999999999
+      },
+      "decode_ratio_B_over_A": 0.9727,
+      "prefill_ratio_B_over_A": 0.9632
+    },
+    "40000": {
+      "A": {
+        "prefill": 90.32,
+        "decode": 14.094999999999999
+      },
+      "B": {
+        "prefill": 87.725,
+        "decode": 14.45
+      },
+      "decode_ratio_B_over_A": 1.0252,
+      "prefill_ratio_B_over_A": 0.9713
+    }
+  },
+  "quality": {
+    "tune-b0": {
+      "transcript": true,
+      "median_turn_s": 5.1,
+      "total_s": 125.2,
+      "replay_passed": 3,
+      "replay_rows": 3
+    },
+    "tune-v12": {
+      "transcript": true,
+      "median_turn_s": 11.8,
+      "total_s": 142.1,
+      "replay_passed": 3,
+      "replay_rows": 3
+    },
+    "tune-v13": {
+      "transcript": true,
+      "median_turn_s": 5.2,
+      "total_s": 123.9,
+      "replay_passed": 3,
+      "replay_rows": 3
+    },
+    "tune-v14": {
+      "transcript": true,
+      "median_turn_s": 12.0,
+      "total_s": 132.8,
+      "replay_passed": 3,
+      "replay_rows": 3
+    }
+  }
+}

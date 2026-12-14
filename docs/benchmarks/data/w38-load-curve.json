@@ -1,0 +1,150 @@
+{
+  "host": "w38",
+  "probes": 105,
+  "curve": {
+    "2048": {
+      "tokens": 2483,
+      "n": 18,
+      "prefill": 153.4,
+      "decode": 44.8,
+      "bands": {
+        "24-32": {
+          "n": 7,
+          "prefill": 154.7,
+          "decode": 46.5
+        },
+        "32+": {
+          "n": 6,
+          "prefill": 144.8,
+          "decode": 43.5
+        }
+      }
+    },
+    "8192": {
+      "tokens": 9946,
+      "n": 17,
+      "prefill": 138.4,
+      "decode": 38.2,
+      "bands": {
+        "24-32": {
+          "n": 9,
+          "prefill": 141.6,
+          "decode": 39.8
+        },
+        "32+": {
+          "n": 6,
+          "prefill": 128.3,
+          "decode": 36.2
+        }
+      }
+    },
+    "16384": {
+      "tokens": 19891,
+      "n": 17,
+      "prefill": 123.9,
+      "decode": 17.0,
+      "bands": {
+        "24-32": {
+          "n": 9,
+          "prefill": 126.0,
+          "decode": 17.3
+        },
+        "32+": {
+          "n": 8,
+          "prefill": 116.9,
+          "decode": 16.0
+        }
+      }
+    },
+    "32768": {
+      "tokens": 39781,
+      "n": 17,
+      "prefill": 99.5,
+      "decode": 20.3,
+      "bands": {
+        "24-32": {
+          "n": 7,
+          "prefill": 100.8,
+          "decode": 20.8
+        },
+        "32+": {
+          "n": 10,
+          "prefill": 97.2,
+          "decode": 19.6
+        }
+      }
+    },
+    "49152": {
+      "tokens": 59671,
+      "n": 18,
+      "prefill": 82.3,
+      "decode": 19.1,
+      "bands": {
+        "24-32": {
+          "n": 5,
+          "prefill": 82.5,
+          "decode": 19.6
+        },
+        "32+": {
+          "n": 13,
+          "prefill": 81.5,
+          "decode": 18.9
+        }
+      }
+    },
+    "65536": {
+      "tokens": 79578,
+      "n": 18,
+      "prefill": 70.2,
+      "decode": 17.3,
+      "bands": {
+        "24-32": {
+          "n": 6,
+          "prefill": 71.7,
+          "decode": 17.7
+        },
+        "32+": {
+          "n": 12,
+          "prefill": 67.6,
+          "decode": 16.8
+        }
+      }
+    }
+  },
+  "contention": {
+    "idle": {
+      "n": 19,
+      "mb_per_s": 25588.1,
+      "elapsed_s": null,
+      "busy": 0
+    },
+    "prefill": {
+      "n": 19,
+      "mb_per_s": 25535.0,
+      "elapsed_s": null,
+      "busy": 4
+    },
+    "decode": {
+      "n": 19,
+      "mb_per_s": 25589.4,
+      "elapsed_s": null,
+      "busy": 0
+    },
+    "idle-latency": {
+      "n": 4,
+      "mb_per_s": null,
+      "elapsed_s": 0.619,
+      "busy": 0
+    },
+    "prefill-latency": {
+      "n": 4,
+      "mb_per_s": null,
+      "elapsed_s": 0.667,
+      "busy": 4
+    }
+  },
+  "cpu_share_fraction": 0.0776,
+  "production_cpu_share_fraction": 0.0024,
+  "jobs_tracked": 427,
+  "sample_hours": 46.8
+}
