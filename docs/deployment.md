@@ -6,16 +6,24 @@ measurement records are beside it under `docs/benchmarks/` and `scripts/benchmar
 
 ## Current state
 
-Production runs `unsloth/gemma-4-26B-A4B-it-GGUF:UD-Q4_K_M` on the dedicated workers w26/w27 on the
-floating `ghcr.io/ggml-org/llama.cpp:server` tag, 64 threads, 65536 context, `q8_0` KV cache,
-`--no-mmproj`, `--temp 1.0 --top-p 0.95 --top-k 64`. No candidate measured so far beat it, so the quadlet
-is unchanged.
+Production runs `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` on the dedicated workers w26/w27 from the pinned
+runner image `60d87f234f86` (build `b12977-1579b0254`, the first build that carries the `qwen4exp`
+architecture), 64 threads, 131072 context, `q8_0` KV cache, `--cache-ram 65536`, `--no-mmproj`,
+`--jinja`, `--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0`. The model is loaded by path from
+`/opt/llm/models/qwen4/`, both shards, so a restart cannot start a 35.18 GB download inside the unit's
+`TimeoutStartSec`.
 
-The runner build changed on 2026-12-04: the floating tag was pulled from build `b8740-e34f04215` to
-`b12977-1579b0254` on both hosts, each unit restarted, and the path verified through the `o3-llm`
-gateway. The 51.2% reference below was measured on the retired build, so it is a historical figure until
-the incumbent is re-measured on `b12977`. The 56.0% and 41.7% baselines are properties of the labelled
-sample and do not move with the runner.
+The switch ran on 2026-12-14, w26 at 17:40 UTC and w27 at 19:31 UTC, each after a spare-port rehearsal
+and a byte-exact pre-pull. Three investigations that landed afterwards were read against their jobs and
+judged correct; that is the first production evidence for the model, not a new ranking.
+
+The 131072 context is capacity, not behaviour: `openqa-llm-investigate` still cuts its prompt to a
+32768-token budget and the gateway keeps its 600 s `proxy_read_timeout`, so today's requests send the
+same tokens as before.
+
+The 51.2% reference below was measured on runner build `b8740`; on `b12977` the same-build control
+scored 42.9%, which is the figure the Qwen4 60.7% is paired against. The 56.0% and 41.7% baselines are
+properties of the labelled sample and do not move with the runner.
 
 ### w38 coding line
 
@@ -27,8 +35,8 @@ with `unknown pre-tokenizer type: 'qwen4'`. The pair is loaded with `-m` and a r
 the n-gram table, because the release ships that table as a separate file rather than as the split's
 second shard. `-fa off` was adopted on 2026-12-11 from the paired flag sweep in
 [w38_flag_tuning.md](benchmarks/w38_flag_tuning.md); the rest stays at `-t 32`, 196608 context, f16
-KV, MTP n-max 3. That flag has not been confirmed on the o3 Gemma line, whose model, KV type and
-thread count differ and whose record still sets `-fa on`.
+KV, MTP n-max 3. That flag has not been confirmed on the o3 triage line, whose model, KV type and
+thread count differ and whose record sets `-fa on`.
 
 ## Reference verdict quality
 
@@ -45,8 +53,8 @@ dataset supersedes every verdict figure measured on the 50-row sample.
 
 | Candidate | Outcome | Deciding measurement | Record |
 |---|---|---|---|
-| `gemma-4-26B-A4B-it:UD-Q4_K_M` | **deployed** | 51.2% on 84 audited tickets, 235 s median | [verdict_dataset_v2.md](benchmarks/verdict_dataset_v2.md) |
-| `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` | **adopted, rollout pending** | 60.7% on 84 audited tickets against 42.9% for the same-build control, paired +17.9 CI [+6.0, +31.0], 195.6 s median | [qwen4_35b_a3b.md](benchmarks/qwen4_35b_a3b.md) |
+| `gemma-4-26B-A4B-it:UD-Q4_K_M` | replaced 2026-12-14 | 51.2% on 84 audited tickets, and 42.9% as the same-build control against Qwen4 | [verdict_dataset_v2.md](benchmarks/verdict_dataset_v2.md) |
+| `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` | **deployed** 2026-12-14 | 60.7% on 84 audited tickets against 42.9% for the same-build control, paired +17.9 CI [+6.0, +31.0], 195.6 s median | [qwen4_35b_a3b.md](benchmarks/qwen4_35b_a3b.md) |
 | `gemma-4-E4B-it:UD-IQ2_M` | replaced | 44.0% (22/50) as the previous production model | [model_variations_benchmark.md](benchmarks/model_variations_benchmark.md) |
 | `gemma-4-26B-A4B-it` `UD-IQ2_M`, `UD-Q8_0` | not adopted | 64.0% equals the constant-answer ceiling; `Q8_0` doubles footprint for no gain | [model_variations_benchmark.md](benchmarks/model_variations_benchmark.md) |
 | `Ornith-1.5-9B-GSQ-RCO` `IQ3_M` | rejected | 16.0% (4/25), 322.8 s median, 8/25 at the runner timeout | [ornith_9b_gsq_rco.md](benchmarks/ornith_9b_gsq_rco.md) |
