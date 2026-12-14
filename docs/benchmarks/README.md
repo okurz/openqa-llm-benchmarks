@@ -19,6 +19,8 @@ the policy reproduces on 16 of 20 rows against an independent reading. Read the 
 record of what was measured on that sample, not as a model ranking; the ticket-diverse comparison lives
 in that file.
 
+The evaluation tooling is in `scripts/benchmarking/`: `build_evaluation_sample.py` picks recent failures that cite a ticket, `run_paired_eval.py` drives any number of arms per job, `summarise_run.py` joins a run with the host sampling, and `ticket_overlap.py` scores comments against the ticket's own module and error strings.
+
 The benchmark harness is in `scripts/benchmarking/`: `deploy_candidate.sh` starts and stops an isolated candidate container on an openQA worker, `fetch_eval_dataset.py` builds the dataset from the API, and `bench_throughput.py`, `run_investigate_eval.py`, `compare_spec_outputs.py` and `score_verdicts.py` measure it.
 
 The design and the decision it serves are in [../spec/SPEC-cpu-llm-benchmarking.md](../spec/SPEC-cpu-llm-benchmarking.md) and [../intent/cpu-only-llm-models-o3.md](../intent/cpu-only-llm-models-o3.md); the background reads

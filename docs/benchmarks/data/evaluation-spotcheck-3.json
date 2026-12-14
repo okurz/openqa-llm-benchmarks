@@ -1,0 +1,30 @@
+{
+ "metadata": {
+  "source": "032c: the three largest-prompt jobs",
+  "prompt_tokens": [
+   39835.0,
+   39182.0,
+   33895.0
+  ]
+ },
+ "entries": [
+  {
+   "job_id": 6397808,
+   "test_name": "",
+   "ground_truth": "unknown",
+   "reference": "boo#1285405"
+  },
+  {
+   "job_id": 6395351,
+   "test_name": "",
+   "ground_truth": "unknown",
+   "reference": "boo#1285405"
+  },
+  {
+   "job_id": 6398839,
+   "test_name": "",
+   "ground_truth": "unknown",
+   "reference": "boo#1285405"
+  }
+ ]
+}
