@@ -37,8 +37,15 @@ Median over all load bands.
 | 64k | 79,578 | 18 | 70.2 | 17.3 |
 
 Prefill falls by half from the smallest to the largest prompt, roughly in line with prompt growth.
-Decode drops by 55 % between 8k and 16k and then stays flat: a cliff, not a slope. Single-run probes
-in the flag-tuning record show the same step (39.2 tok/s at 9.9k, 17.1 at 19.9k).
+Decode falls from 38.2 tok/s at ~10k to 17.0 at ~20k in these weekend runs and then stays flat.
+
+That looked like a cliff in context length, and the follow-up in the flag-tuning record shows it is
+not that simple. With the MTP draft genuinely disabled, decode declines smoothly: 24.8 tok/s at 8k,
+23.5 at 12k, 21.8 at 16k, 21.1 at 20k. With the draft on in the same window it was 39.1 at 8k and
+34.2 at 16k and collapsed only at an 11,986-token prompt (8.9 tok/s, 2.6x slower than without the
+draft). The weekend medians at 16k and above sit below that window's 34 tok/s at 16k because host
+load and draft acceptance both move long-prompt decode; the size curve is a shape, not a fixed
+speed.
 
 ## Curve by background load
 
@@ -84,8 +91,10 @@ jobs accumulate more overlap. The job data therefore supports no impact claim in
   added a 7.8 % average CPU share and an 8 % latency penalty to one sensitive probe.
 - No cap or pinning is justified by these numbers. If worker latency ever becomes a complaint, a
   container CPU quota is the cheaper lever than changing per-request threads.
-- The decode cliff is the user-facing limit: long log analyses decode at about a third of the speed
-  of short coding turns. Keeping agent context under ~10k tokens is worth more than any flag.
+- Long-prompt decode is the user-facing limit: under the weekend load, analyses above 16k tokens
+  decoded at 17-20 tok/s against 38-45 for short turns, and MTP draft acceptance can drop it further
+  at specific prompt lengths. Keeping agent context under ~10k stays good advice; MTP itself remains
+  a net win (55-60 % at 2-16k in the flag-tuning record).
 
 ## Decision
 

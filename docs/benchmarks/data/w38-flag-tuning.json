@@ -3,18 +3,6 @@
   "image": "ghcr.io/ggml-org/llama.cpp@sha256:a43fd2e2f8bb0caf7cf5ba80cbd017e4ba350ee72cfa91dcde8777b6950b444b",
   "model": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS + BF16 ngram table",
   "stage1_paired_8k": {
-    "V1": [
-      {
-        "pair": 1,
-        "decode_ratio": 0.9966,
-        "prefill_ratio": 0.9996
-      },
-      {
-        "pair": 2,
-        "decode_ratio": 1.0291,
-        "prefill_ratio": 0.9913
-      }
-    ],
     "V2": [
       {
         "pair": 1,
@@ -163,20 +151,6 @@
         "decode": 33.2
       }
     },
-    "v1": {
-      "1000": {
-        "prefill": 107.9,
-        "decode": 38.3
-      },
-      "5000": {
-        "prefill": 114.2,
-        "decode": 26.8
-      },
-      "11000": {
-        "prefill": 110.8,
-        "decode": 38.7
-      }
-    },
     "v6": {
       "1000": {
         "prefill": 132.3,
@@ -248,44 +222,6 @@
       }
     }
   },
-  "mtp_long_prompt": {
-    "1700": {
-      "A": {
-        "prefill": 156.065,
-        "decode": 46.06
-      },
-      "B": {
-        "prefill": 149.86,
-        "decode": 43.825
-      },
-      "decode_ratio_B_over_A": 0.9515,
-      "prefill_ratio_B_over_A": 0.9602
-    },
-    "8000": {
-      "A": {
-        "prefill": 142.45999999999998,
-        "decode": 39.78
-      },
-      "B": {
-        "prefill": 137.215,
-        "decode": 38.69499999999999
-      },
-      "decode_ratio_B_over_A": 0.9727,
-      "prefill_ratio_B_over_A": 0.9632
-    },
-    "40000": {
-      "A": {
-        "prefill": 90.32,
-        "decode": 14.094999999999999
-      },
-      "B": {
-        "prefill": 87.725,
-        "decode": 14.45
-      },
-      "decode_ratio_B_over_A": 1.0252,
-      "prefill_ratio_B_over_A": 0.9713
-    }
-  },
   "quality": {
     "tune-b0": {
       "transcript": true,
@@ -314,6 +250,38 @@
       "total_s": 132.8,
       "replay_passed": 3,
       "replay_rows": 3
+    }
+  },
+  "mtp_real": {
+    "2048": {
+      "arm": "nomtp",
+      "prompt_tokens": 2041,
+      "prefill": 159.35,
+      "decode": 28.26
+    },
+    "8192": {
+      "arm": "nomtp",
+      "prompt_tokens": 8178,
+      "prefill": 147.59,
+      "decode": 24.82
+    },
+    "12000": {
+      "arm": "nomtp",
+      "prompt_tokens": 11986,
+      "prefill": 138.53,
+      "decode": 23.48
+    },
+    "16000": {
+      "arm": "nomtp",
+      "prompt_tokens": 15998,
+      "prefill": 119.25,
+      "decode": 21.84
+    },
+    "20000": {
+      "arm": "nomtp",
+      "prompt_tokens": 19993,
+      "prefill": 121.58,
+      "decode": 21.12
     }
   }
 }

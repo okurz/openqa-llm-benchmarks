@@ -146,5 +146,6 @@
   "cpu_share_fraction": 0.0776,
   "production_cpu_share_fraction": 0.0024,
   "jobs_tracked": 427,
-  "sample_hours": 46.8
+  "sample_hours": 46.8,
+  "note": "Decode values were measured with MTP n-max 3 enabled; see w38_flag_tuning.md for the corrected MTP on/off comparison and the 11,986-token draft-acceptance dip."
 }
