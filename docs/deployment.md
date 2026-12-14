@@ -17,6 +17,19 @@ gateway. The 51.2% reference below was measured on the retired build, so it is a
 the incumbent is re-measured on `b12977`. The 56.0% and 41.7% baselines are properties of the labelled
 sample and do not move with the runner.
 
+### w38 coding line
+
+w38's `:8080` serves a separate line for interactive coding, not o3 triage: Qwen4-35B-A3B GSQ-RCO
+`IQ3_XXS` plus the BF16 n-gram table. Its runner is pinned by digest to
+`ghcr.io/ggml-org/llama.cpp@sha256:a43fd2e2f8bb0caf7cf5ba80cbd017e4ba350ee72cfa91dcde8777b6950b444b`
+(build 13151, commit f7c9e791e); the previously cached `server` tag, build 12627, fails on this model
+with `unknown pre-tokenizer type: 'qwen4'`. The pair is loaded with `-m` and a relative symlink for
+the n-gram table, because the release ships that table as a separate file rather than as the split's
+second shard. `-fa off` was adopted on 2026-12-11 from the paired flag sweep in
+[w38_flag_tuning.md](benchmarks/w38_flag_tuning.md); the rest stays at `-t 32`, 196608 context, f16
+KV, MTP n-max 3. That flag has not been confirmed on the o3 Gemma line, whose model, KV type and
+thread count differ and whose record still sets `-fa on`.
+
 ## Reference verdict quality
 
 [verdict_dataset_v2.md](benchmarks/verdict_dataset_v2.md): **51.2% [40.5, 60.7]** over 84 audited
