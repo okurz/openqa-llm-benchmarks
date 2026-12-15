@@ -7,6 +7,7 @@
 - [recent_jobs_ticket_crosscheck.md](recent_jobs_ticket_crosscheck.md): Qwen4 GSQ-RCO and UD-Q4_K_M on 19 recent o3 jobs, each comment read against the Progress ticket that names the failure.
 - [overnight_load_footprint_eval.md](overnight_load_footprint_eval.md): the same two arms on 191 recent jobs, with host load, RSS, tokens and per-request time alongside the ticket comparison.
 - [gemma_vs_qwen4_large_context.md](gemma_vs_qwen4_large_context.md): Gemma, Qwen4 UD-Q4_K_M and GSQ-RCO on 30 long-log jobs at the tool's 32k input budget and at 120k; the budget never bound.
+- [qwen4_gsq_rco_o3.md](qwen4_gsq_rco_o3.md): the 84-job blinded pairwise comparison of Qwen4 GSQ-RCO against UD-Q4_K_M — not separable on comment quality, unconsummated calibration gate, and a cost comparison the arms' own flags invalidate.
 - [w38_flag_tuning.md](w38_flag_tuning.md): the paired flag sweep on w38's coding line — Flash Attention off gains 23-26% decode at 8k, MTP pays only on short prompts, draft depth 3 and 32 threads are already right.
 - [w38_load_curve.md](w38_load_curve.md): 105 probes across 2.5k-80k prompt tokens binned by host load, the long-prompt decode drop, and the measured co-tenancy cost to the openQA workers on the same host.
 - [inkling2_mini.md](inkling2_mini.md) and [inkling2_mini_verdict.md](inkling2_mini_verdict.md): the looped-`inkling2_loop` candidate — throughput, deployment and effort handling, and its quality replay against a same-build control.
