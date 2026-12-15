@@ -90,11 +90,10 @@ half 22.6 against second half 13.1.
 **Keep `UD-Q4_K_M`** — on quality, because no instrument separated the arms, not because GSQ-RCO lost.
 028 proceeded unchanged and both workers now serve `UD-Q4_K_M`.
 
-**The cost question is open.** Plan
-`o3-config/tasks/036_poo210528_qwen4_flag_decomposition.md` measures the deployed quantization with and
-without `f16` KV and with MTP on an idle host, one server at a time, so the prefill penalty can be
-attributed to a variable. Until that runs, no record should claim GSQ-RCO is slower per weight than
-`UD-Q4_K_M`.
+**The cost question is settled by** [qwen4_flag_decomposition.md](qwen4_flag_decomposition.md)
+(2026-12-15): with matched flags GSQ-RCO prefills 13-15 % slower and decodes 11-12 % faster than
+`UD-Q4_K_M`, and on the tool's prompt shape that is +10.6 % per job. The 1.4-2.3x gap this record could
+not attribute came from `f16` KV, the MTP draft and the long-prompt cohort.
 
 **Quality needs a better reference, not another model.** Five of twelve hand-checked jobs cite a ticket
 that is not their failure, so the mechanical instruments measure agreement with a stale reference. The
