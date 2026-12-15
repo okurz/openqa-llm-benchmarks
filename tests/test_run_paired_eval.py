@@ -16,8 +16,12 @@ import pytest
 from scripts.benchmarking.run_paired_eval import (
     arm_order,
     build_payload,
+    counter_delta,
+    load1,
     load_rows,
     main,
+    metrics_url,
+    parse_metrics,
     row_key,
     summarise,
 )
@@ -139,6 +143,8 @@ class TestRun(unittest.TestCase):
                     "ctrl",
                     "--output",
                     str(output),
+                    "--warmup-jobs",
+                    "0",
                 ])
             payload = json.loads(output.read_text(encoding="utf-8"))
 
@@ -227,3 +233,147 @@ class TestRun(unittest.TestCase):
                 "--limit",
                 "0",
             ])
+
+
+METRICS_BODY = """# HELP llamacpp:prompt_tokens_total Number of prompt tokens processed
+# TYPE llamacpp:prompt_tokens_total counter
+llamacpp:prompt_tokens_total 1000
+llamacpp:prompt_seconds_total 20
+llamacpp:tokens_predicted_total 500
+llamacpp:tokens_predicted_seconds_total 100
+"""
+BEFORE = {
+    "prompt_tokens_total": 0.0,
+    "prompt_seconds_total": 0.0,
+    "tokens_predicted_total": 0.0,
+    "tokens_predicted_seconds_total": 0.0,
+}
+AFTER = {
+    "prompt_tokens_total": 5000.0,
+    "prompt_seconds_total": 100.0,
+    "tokens_predicted_total": 300.0,
+    "tokens_predicted_seconds_total": 150.0,
+}
+
+
+def fake_answer(job_id: int, settings: object) -> tuple[str | None, str, str, float, str | None, bool]:
+    """Return a completed investigation without calling the tool."""
+    return "product", "s", "c", 5.0, None, False
+
+
+class TestCounters(unittest.TestCase):
+    """A row records the server work it caused, so a later run can be decomposed."""
+
+    @staticmethod
+    def test_metrics_url_points_at_the_server_root() -> None:
+        assert metrics_url("http://w26:8082/v1/chat/completions") == "http://w26:8082/metrics"
+
+    @staticmethod
+    def test_counters_are_parsed_without_the_prefix() -> None:
+        assert parse_metrics(METRICS_BODY) == {
+            "prompt_tokens_total": 1000.0,
+            "prompt_seconds_total": 20.0,
+            "tokens_predicted_total": 500.0,
+            "tokens_predicted_seconds_total": 100.0,
+        }
+
+    @staticmethod
+    def test_delta_reports_rates_for_the_row_only() -> None:
+        delta = counter_delta(
+            {
+                "prompt_tokens_total": 1000.0,
+                "prompt_seconds_total": 20.0,
+                "tokens_predicted_total": 500.0,
+                "tokens_predicted_seconds_total": 100.0,
+            },
+            {
+                "prompt_tokens_total": 12648.0,
+                "prompt_seconds_total": 320.0,
+                "tokens_predicted_total": 900.0,
+                "tokens_predicted_seconds_total": 180.0,
+            },
+        )
+        assert delta["prompt_tokens"] == pytest.approx(11648.0)
+        assert delta["prefill_seconds"] == pytest.approx(300.0)
+        assert delta["prefill_tok_s"] == pytest.approx(38.83)
+        assert delta["decode_tok_s"] == pytest.approx(5.0)
+
+    @staticmethod
+    def test_missing_counters_yield_none_values() -> None:
+        assert set(counter_delta(None, None).values()) == {None}
+        assert counter_delta({"prompt_tokens_total": 1.0}, None)["prompt_tokens"] is None
+
+    @staticmethod
+    def test_load1_reads_the_first_field() -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = Path(tmp) / "loadavg"
+            proc.write_text("12.50 9.00 4.25 2/100 4242\n", encoding="utf-8")
+            assert load1(proc) == pytest.approx(12.5)
+            assert load1(Path(tmp) / "absent") is None
+
+
+class TestWarmup(unittest.TestCase):
+    """The first measured row of an arm is never its cold one."""
+
+    @staticmethod
+    def test_warmup_rows_are_discarded_with_the_default_count() -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dataset = Path(tmp) / "dataset.json"
+            output = Path(tmp) / "run.json"
+            dataset.write_text(json.dumps({"entries": ENTRIES}), encoding="utf-8")
+            seen: list[tuple[int, str]] = []
+
+            def fake(job_id: int, settings: object) -> tuple[str | None, str, str, float, str | None, bool]:
+                seen.append((job_id, "candidate" if "cand" in settings.llm_url else "control"))  # type: ignore[attr-defined]
+                return "product", "s", "c", 5.0, None, False
+
+            with (
+                patch("scripts.benchmarking.run_paired_eval.investigate_job", side_effect=fake),
+                patch("scripts.benchmarking.run_paired_eval.metrics_counters", return_value=None),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                rc = main([
+                    "--dataset", str(dataset),
+                    "--candidate-url", "http://cand/v1",
+                    "--candidate-model", "cand",
+                    "--control-url", "http://ctrl/v1",
+                    "--control-model", "ctrl",
+                    "--output", str(output),
+                ])  # fmt: skip
+            payload = json.loads(output.read_text(encoding="utf-8"))
+        assert rc == 0
+        assert seen[:2] == [(10, "candidate"), (10, "control")]
+        assert len(seen) == 6
+        assert len(payload["jobs"]) == 4
+        assert payload["metadata"]["warmup_jobs"] == 1
+
+
+class TestRowCounters(unittest.TestCase):
+    """A measured row carries the counters and the load at its end."""
+
+    @staticmethod
+    def test_row_records_counters_and_load() -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dataset = Path(tmp) / "dataset.json"
+            output = Path(tmp) / "run.json"
+            dataset.write_text(json.dumps({"entries": ENTRIES}), encoding="utf-8")
+            with (
+                patch("scripts.benchmarking.run_paired_eval.investigate_job", side_effect=fake_answer),
+                patch("scripts.benchmarking.run_paired_eval.metrics_counters", side_effect=[BEFORE, AFTER] * 8),
+                patch("scripts.benchmarking.run_paired_eval.load1", return_value=18.5),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                rc = main([
+                    "--dataset", str(dataset),
+                    "--candidate-url", "http://cand/v1",
+                    "--candidate-model", "cand",
+                    "--control-url", "http://ctrl/v1",
+                    "--control-model", "ctrl",
+                    "--output", str(output),
+                    "--warmup-jobs", "0",
+                ])  # fmt: skip
+            row = json.loads(output.read_text(encoding="utf-8"))["jobs"][0]
+        assert rc == 0
+        assert row["load1"] == pytest.approx(18.5)
+        assert row["counters"]["prompt_tokens"] == pytest.approx(5000.0)
+        assert row["counters"]["prefill_tok_s"] == pytest.approx(50.0)

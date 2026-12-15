@@ -18,6 +18,9 @@ import logging
 import statistics
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -45,6 +48,7 @@ logger = logging.getLogger("run_paired_eval")
 DEFAULT_JOB_TIMEOUT_SEC = 900
 DEFAULT_LLM_TIMEOUT_SEC = 600
 DEFAULT_SEED = 20261210
+DEFAULT_WARMUP_JOBS = 1
 FINDINGS_HEADER = "**LLM Investigation summary:**"
 
 
@@ -54,6 +58,85 @@ def script_digest(script_path: str) -> str:
         return hashlib.sha256(Path(script_path).read_bytes()).hexdigest()[:12]
     except OSError:
         return ""
+
+
+def load1(path: str = "/proc/loadavg") -> float | None:
+    """Return the local 1-minute load average, or None when it cannot be read."""
+    try:
+        return float(Path(path).read_text(encoding="utf-8").split()[0])
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def metrics_url(chat_url: str) -> str | None:
+    """Return the server's `/metrics` endpoint for a chat completions URL."""
+    parts = urllib.parse.urlsplit(chat_url)
+    if not parts.scheme or not parts.netloc:
+        return None
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, "/metrics", "", ""))
+
+
+COUNTER_NAMES = (
+    "prompt_tokens_total",
+    "prompt_seconds_total",
+    "tokens_predicted_total",
+    "tokens_predicted_seconds_total",
+)
+
+
+def parse_metrics(text: str) -> dict[str, float]:
+    """Return llama.cpp's cumulative token and time counters from a Prometheus body."""
+    counters: dict[str, float] = {}
+    for line in text.splitlines():
+        name, _, value = line.partition(" ")
+        if not name or name.startswith("#"):
+            continue
+        for counter in COUNTER_NAMES:
+            if name.endswith(counter):
+                try:
+                    counters[counter] = float(value)
+                except ValueError:
+                    continue
+                break
+    return counters
+
+
+def metrics_counters(chat_url: str, timeout: int = 5) -> dict[str, float] | None:
+    """Return the server counters before or after one row, or None when it has no `/metrics`."""
+    url = metrics_url(chat_url)
+    if url is None:
+        return None
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:
+            counters = parse_metrics(response.read().decode(errors="replace"))
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+    return counters or None
+
+
+def counter_delta(before: dict[str, float] | None, after: dict[str, float] | None) -> dict[str, float | None]:
+    """Return one row's prompt and predicted work, with the rates the server reports for it."""
+    if not before or not after:
+        return dict.fromkeys((
+            "prompt_tokens",
+            "predicted_tokens",
+            "prefill_seconds",
+            "decode_seconds",
+            "prefill_tok_s",
+            "decode_tok_s",
+        ))
+    prompt = after.get("prompt_tokens_total", 0.0) - before.get("prompt_tokens_total", 0.0)
+    predicted = after.get("tokens_predicted_total", 0.0) - before.get("tokens_predicted_total", 0.0)
+    prompt_sec = after.get("prompt_seconds_total", 0.0) - before.get("prompt_seconds_total", 0.0)
+    predicted_sec = after.get("tokens_predicted_seconds_total", 0.0) - before.get("tokens_predicted_seconds_total", 0.0)
+    return {
+        "prompt_tokens": round(prompt, 1),
+        "predicted_tokens": round(predicted, 1),
+        "prefill_seconds": round(prompt_sec, 2),
+        "decode_seconds": round(predicted_sec, 2),
+        "prefill_tok_s": round(prompt / prompt_sec, 2) if prompt_sec > 0 else None,
+        "decode_tok_s": round(predicted / predicted_sec, 2) if predicted_sec > 0 else None,
+    }
 
 
 def row_key(row: dict[str, Any]) -> tuple[int, str]:
@@ -102,7 +185,9 @@ def run_pairs(
                 continue
             logger.info("[%d/%d] job %d arm %s", index, len(entries), job_id, arm)
             started = time.time()
+            before = metrics_counters(config.settings[arm].llm_url)
             verdict, summary, comment, duration, error, cut = investigate_job(job_id, config.settings[arm])
+            after = metrics_counters(config.settings[arm].llm_url)
             row = asdict(
                 JobResult(
                     job_id=job_id,
@@ -124,10 +209,20 @@ def run_pairs(
                 "arm_order": order,
                 "started_at": round(started, 3),
                 "finished_at": round(time.time(), 3),
+                "load1": load1(),
+                "counters": counter_delta(before, after),
             }
             rows[job_id, arm] = row
             write_report(config.output, build_payload(rows, config.metadata))
     return sorted(rows.values(), key=row_key)
+
+
+def warm_up(entries: list[dict[str, Any]], settings: dict[str, InvestigateSettings]) -> None:
+    """Investigate and discard one job per arm, so the first measured row of no arm is a cold one."""
+    for entry in entries:
+        for arm, setting in settings.items():
+            logger.info("warm-up job %d arm %s (discarded)", int(entry["job_id"]), arm)
+            investigate_job(int(entry["job_id"]), setting)
 
 
 def summarise(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
@@ -151,6 +246,14 @@ def build_payload(rows: dict[tuple[int, str], dict[str, Any]], metadata: dict[st
     """Return the run report for every recorded row, ordered by job then arm."""
     ordered = sorted(rows.values(), key=row_key)
     return {"metadata": metadata, "summary": summarise(ordered), "jobs": ordered}
+
+
+def non_negative_int(value: str) -> int:
+    number = int(value)
+    if number < 0:
+        message = "must not be negative"
+        raise argparse.ArgumentTypeError(message)
+    return number
 
 
 def positive_int(value: str) -> int:
@@ -180,6 +283,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="Fixes the per-job arm order")
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--limit", type=positive_int, default=None)
+    parser.add_argument(
+        "--warmup-jobs",
+        type=non_negative_int,
+        default=DEFAULT_WARMUP_JOBS,
+        help="Discarded jobs per arm before the measured set, so no arm pays the cold first run",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -220,9 +329,13 @@ def main(argv: list[str] | None = None) -> int:
         "retries": args.retries,
         "job_timeout": args.job_timeout,
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "warmup_jobs": args.warmup_jobs,
     }
     config = PairRun(settings=settings, seed=args.seed, output=args.output, metadata=metadata)
-    rows = run_pairs(entries, config, load_rows(args.output))
+    recorded = load_rows(args.output)
+    if not recorded:
+        warm_up(entries[: args.warmup_jobs], settings)
+    rows = run_pairs(entries, config, recorded)
     logger.info("saved %d row(s) to %s", len(rows), args.output)
     return 0
 
