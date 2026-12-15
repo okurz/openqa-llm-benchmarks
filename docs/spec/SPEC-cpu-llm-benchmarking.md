@@ -102,6 +102,23 @@ The eval set is extracted from historical o3 jobs containing `openqa-llm-investi
   - `eval time` (tokens/second during generation)
   - Total end-to-end request time per job (seconds).
 
+### Configuration Matrices
+
+A run that compares flag sets, not only models, measures one cell at a time and records what differs:
+
+- A cell is `{name, attributes}` with free-form `key=value` pairs (`kv=f16`, `mtp=draft-mtp`,
+  `fa=on`), so a delta is attributed to a variable and not to a label.
+- Probes are cold (`cache_prompt: false`) when prefill is compared, at fixed sizes, and each cell
+  discards one probe per size as warm-up before the recorded ones.
+- `--abba` replays the sizes in reverse in a second pass, so a drift that grows with elapsed time
+  cancels instead of landing on the last size.
+- One server at a time on the host under test: two resident servers compete for memory bandwidth,
+  the resource prefill is bound by.
+- `--compare` reports each cell against a named reference cell as `median [low, high]`, paired by
+  sample index, never as a bare point estimate.
+- An investigation row records what makes it decomposable: `prompt_tokens`, `predicted_tokens`,
+  `prefill_tok_s`, `decode_tok_s` from the server's `/metrics` delta across the row, and `load1`.
+
 ---
 
 ## Project Structure

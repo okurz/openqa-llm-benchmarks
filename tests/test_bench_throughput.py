@@ -21,10 +21,14 @@ from scripts.benchmarking.bench_throughput import (
     Endpoint,
     Sample,
     build_prompt,
+    compare_reports,
+    format_comparison,
     format_markdown,
     main,
+    parse_attributes,
     parse_timings,
     positive_int,
+    probe_plan,
     run_probe,
     summarize,
 )
@@ -240,6 +244,150 @@ class TestReporting(unittest.TestCase):
             assert report["llm_model"] == MODEL
             assert len(report["samples"]) == 2
             assert report["summary"]["1000"]["samples"] == 1
+
+
+class TestAttributeAndPlan(unittest.TestCase):
+    """A cell is described by its attributes and probed in a drift-cancelling order."""
+
+    @staticmethod
+    def test_attributes_parse_key_value_pairs() -> None:
+        assert parse_attributes("kv=f16, mtp=draft-mtp,,fa=on") == {"kv": "f16", "mtp": "draft-mtp", "fa": "on"}
+
+    @staticmethod
+    def test_plan_without_abba_probes_each_size_in_order() -> None:
+        assert [size for size, _, _ in probe_plan([1000, 5000], 2, "cold", abba=False)] == [
+            1000,
+            1000,
+            5000,
+            5000,
+        ]
+
+    @staticmethod
+    def test_abba_replays_the_sizes_in_reverse_in_a_second_pass() -> None:
+        plan = probe_plan([1000, 5000], 1, "cold", abba=True)
+        assert [(size, index) for size, index, _ in plan] == [(1000, 0), (5000, 0), (5000, 1), (1000, 1)]
+
+    @staticmethod
+    def test_mode_both_probes_cold_and_warm() -> None:
+        assert [mode for _, _, mode in probe_plan([1000], 1, "both", abba=False)] == ["cold", "warm"]
+
+
+def report(name: str, prefill: list[float], decode: list[float], size: int = 1000) -> dict[str, Any]:
+    """Return one recorded report as the compare mode reads it."""
+    return {
+        "cell": {"name": name, "attributes": {"kv": "q8_0"}},
+        "samples": [
+            {
+                "mode": "cold",
+                "target_tokens": size,
+                "warmup": False,
+                "estimated": False,
+                "prompt_per_second": prompt,
+                "predicted_per_second": produced,
+            }
+            for prompt, produced in zip(prefill, decode, strict=False)
+        ],
+    }
+
+
+class TestCompare(unittest.TestCase):
+    """Each cell is reported as a ratio against the named reference cell."""
+
+    @staticmethod
+    def test_ratio_pairs_samples_by_index() -> None:
+        comparison = compare_reports(
+            {"R": report("R", [40.0, 42.0], [4.0, 4.4]), "K": report("K", [20.0, 21.0], [4.0, 4.4])}, "R", "cold"
+        )
+        row = comparison["cells"]["K"]["1000"]
+        assert row["prefill_ratio"] == {"ratio": 2.0, "range": [2.0, 2.0], "samples": 2}
+        assert row["decode_ratio"] == {"ratio": 1.0, "range": [1.0, 1.0], "samples": 2}
+
+    @staticmethod
+    def test_unequal_sample_counts_are_not_paired() -> None:
+        comparison = compare_reports(
+            {"R": report("R", [40.0, 42.0], [4.0, 4.4]), "K": report("K", [20.0], [4.0])}, "R", "cold"
+        )
+        assert comparison["cells"]["K"]["1000"]["prefill_ratio"] is None
+
+    @staticmethod
+    def test_missing_reference_is_an_error() -> None:
+        with pytest.raises(ValueError, match="reference cell"):
+            compare_reports({"K": report("K", [20.0], [4.0])}, "R", "cold")
+
+    @staticmethod
+    def test_table_names_the_attributes_and_the_ratio() -> None:
+        reports = {"R": report("R", [40.0], [4.0]), "K": report("K", [20.0], [4.0])}
+        table = format_comparison(compare_reports(reports, "R", "cold"), reports)
+        assert "| K (kv=q8_0) | 1000 | 20.00 | 2.0 [2.0, 2.0] | 4.00 | 1.0 [1.0, 1.0] |" in table
+
+    @staticmethod
+    def test_compare_mode_writes_no_probe() -> None:
+        logging.disable(logging.CRITICAL)
+        with tempfile.TemporaryDirectory() as tmp:
+            reference = pathlib.Path(tmp) / "R.json"
+            other = pathlib.Path(tmp) / "K.json"
+            output = pathlib.Path(tmp) / "compare.json"
+            for path, name, prefill in ((reference, "R", 40.0), (other, "K", 20.0)):
+                path.write_text(json.dumps(report(name, [prefill], [4.0])), encoding="utf-8")
+            with (
+                patch(URLOPEN, side_effect=AssertionError("no probe in compare mode")),
+                patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            ):
+                code = main([
+                    "--llm-model",
+                    MODEL,
+                    "--compare",
+                    str(reference),
+                    str(other),
+                    "--reference",
+                    "R",
+                    "--output",
+                    str(output),
+                ])
+            logging.disable(logging.NOTSET)
+            assert code == 0
+            assert "Ratio against R" in stdout.getvalue()
+            ratio = json.loads(output.read_text(encoding="utf-8"))["cells"]["K"]["1000"]["prefill_ratio"]
+            assert ratio["ratio"] == pytest.approx(2.0)
+
+    @staticmethod
+    def test_matrix_run_discards_warmups_and_keeps_cell_attributes() -> None:
+        logging.disable(logging.CRITICAL)
+        with tempfile.TemporaryDirectory() as tmp:
+            output = str(pathlib.Path(tmp) / "K.json")
+            with (
+                patch(URLOPEN, return_value=response(TIMINGS_PAYLOAD)),
+                patch("sys.stdout", new_callable=io.StringIO),
+            ):
+                code = main([
+                    "--llm-url",
+                    URL,
+                    "--llm-model",
+                    MODEL,
+                    "--token-target",
+                    "1000",
+                    "--repeat",
+                    "2",
+                    "--mode",
+                    "cold",
+                    "--abba",
+                    "--warmup-probes",
+                    "1",
+                    "--cell-name",
+                    "K",
+                    "--cell-attributes",
+                    "kv=f16,mtp=none",
+                    "--output",
+                    output,
+                ])
+            logging.disable(logging.NOTSET)
+            written = json.loads(pathlib.Path(output).read_text(encoding="utf-8"))
+        assert code == 0
+        assert written["cell"] == {"name": "K", "attributes": {"kv": "f16", "mtp": "none"}}
+        assert written["warmup_discarded"] == 4
+        assert len(written["samples"]) == 4
+        assert [row["probe_pass"] for row in written["samples"]] == [0, 0, 1, 1]
+        assert written["summary"]["1000"] == {"prefill_tok_s": 42.5, "decode_tok_s": 21.25, "samples": 4}
 
 
 if __name__ == "__main__":

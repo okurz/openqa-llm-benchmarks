@@ -53,6 +53,10 @@ class Sample:
     predicted_tokens: int | None
     predicted_per_second: float | None
     estimated: bool
+    cell: str = ""
+    probe_pass: int = 0
+    warmup: bool = False
+    timestamp: str = ""
 
 
 @dataclass(frozen=True)
@@ -62,6 +66,36 @@ class Endpoint:
     url: str
     model: str
     timeout: int
+
+
+@dataclass(frozen=True)
+class Cell:
+    """One configuration under test: its name and the server attributes that differ."""
+
+    name: str
+    attributes: dict[str, str]
+
+
+def parse_attributes(text: str) -> dict[str, str]:
+    """Return `key=value` pairs from a comma-separated string."""
+    attributes: dict[str, str] = {}
+    for item in filter(None, (part.strip() for part in text.split(","))):
+        key, _, value = item.partition("=")
+        attributes[key.strip()] = value.strip()
+    return attributes
+
+
+def probe_plan(sizes: list[int], repeats: int, mode: str, abba: bool) -> list[tuple[int, int, str]]:
+    """Return (size, pass, mode) probes; `abba` replays the sizes in reverse after the forward pass.
+
+    Reversing the size order in the second pass cancels a drift that grows with elapsed time,
+    which otherwise lands on whichever size is probed last.
+    """
+    modes = ["cold", "warm"] if mode == "both" else [mode]
+    forward = [(size, probe_mode) for size in sizes for probe_mode in modes for _ in range(repeats)]
+    backward = list(reversed(forward))
+    passes = [forward, backward] if abba else [forward]
+    return [(size, index, probe_mode) for index, block in enumerate(passes) for size, probe_mode in block]
 
 
 def build_prompt(target_tokens: int) -> str:
@@ -103,6 +137,9 @@ def run_probe(
     max_tokens: int,
     mode: str = "cold",
     target_tokens: int = 0,
+    cell: str = "",
+    probe_pass: int = 0,
+    warmup: bool = False,
 ) -> Sample:
     """POST one completion request and return its throughput sample.
 
@@ -141,6 +178,10 @@ def run_probe(
         predicted_tokens=timings["predicted_tokens"],
         predicted_per_second=timings["predicted_per_second"],
         estimated=timings["estimated"],
+        cell=cell,
+        probe_pass=probe_pass,
+        warmup=warmup,
+        timestamp=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     )
 
 
@@ -165,26 +206,120 @@ def format_markdown(samples: list[Sample], llm_model: str) -> str:
     return "\n".join(lines)
 
 
-def summarize(samples: list[Sample]) -> dict[str, Any]:
-    """Return the median warm prefill and decode throughput per target size."""
+def summarize(samples: list[Sample], modes: tuple[str, ...] = ("warm",)) -> dict[str, Any]:
+    """Return the median throughput per target size over the recorded, non-warm-up probes."""
     summary: dict[str, Any] = {}
     targets = sorted({s.target_tokens for s in samples})
     for target in targets:
-        warm = [s for s in samples if s.target_tokens == target and s.mode == "warm" and not s.estimated]
-        prefill = [s.prompt_per_second for s in warm if s.prompt_per_second]
-        decode = [s.predicted_per_second for s in warm if s.predicted_per_second]
+        recorded = [
+            s for s in samples if s.target_tokens == target and s.mode in modes and not s.warmup and not s.estimated
+        ]
+        prefill = [s.prompt_per_second for s in recorded if s.prompt_per_second]
+        decode = [s.predicted_per_second for s in recorded if s.predicted_per_second]
         summary[str(target)] = {
             "prefill_tok_s": round(statistics.median(prefill), 2) if prefill else None,
             "decode_tok_s": round(statistics.median(decode), 2) if decode else None,
-            "samples": len(warm),
+            "samples": len(recorded),
         }
     return summary
+
+
+def cell_values(report: dict[str, Any], mode: str) -> dict[str, dict[str, list[float]]]:
+    """Return per target size the recorded prefill and decode rates of one report."""
+    values: dict[str, dict[str, list[float]]] = {}
+    for row in report.get("samples", []):
+        if row.get("mode") != mode or row.get("warmup") or row.get("estimated"):
+            continue
+        size = str(row.get("target_tokens"))
+        entry = values.setdefault(size, {"prefill": [], "decode": []})
+        if row.get("prompt_per_second") is not None:
+            entry["prefill"].append(float(row["prompt_per_second"]))
+        if row.get("predicted_per_second") is not None:
+            entry["decode"].append(float(row["predicted_per_second"]))
+    return values
+
+
+def paired_ratio(reference: list[float], other: list[float]) -> dict[str, Any] | None:
+    """Return the median ratio reference/other with the observed range, pairing by sample index."""
+    if not reference or not other or len(reference) != len(other):
+        return None
+    ratios = [left / right for left, right in zip(reference, other, strict=True) if right]
+    if not ratios:
+        return None
+    return {
+        "ratio": round(statistics.median(ratios), 3),
+        "range": [round(min(ratios), 3), round(max(ratios), 3)],
+        "samples": len(ratios),
+    }
+
+
+def compare_reports(reports: dict[str, dict[str, Any]], reference: str, mode: str) -> dict[str, Any]:
+    """Return each cell's prefill and decode ratio against the reference cell, per prompt size."""
+    if reference not in reports:
+        message = f"reference cell {reference!r} not among {sorted(reports)}"
+        raise ValueError(message)
+    base = cell_values(reports[reference], mode)
+    comparison: dict[str, Any] = {}
+    for name, report in sorted(reports.items()):
+        if name == reference:
+            continue
+        values = cell_values(report, mode)
+        sizes: dict[str, Any] = {}
+        for size in sorted(base, key=int):
+            if size not in values:
+                continue
+            sizes[size] = {
+                "prefill_tok_s": round(statistics.median(values[size]["prefill"]), 2)
+                if values[size]["prefill"]
+                else None,
+                "decode_tok_s": round(statistics.median(values[size]["decode"]), 2) if values[size]["decode"] else None,
+                "prefill_ratio": paired_ratio(base[size]["prefill"], values[size]["prefill"]),
+                "decode_ratio": paired_ratio(base[size]["decode"], values[size]["decode"]),
+            }
+        comparison[name] = sizes
+    return {"reference": reference, "mode": mode, "cells": comparison}
+
+
+def ratio_text(entry: dict[str, Any] | None) -> str:
+    """Return `median [low, high]` for one paired ratio, or a dash when it could not be paired."""
+    return f"{entry['ratio']} [{entry['range'][0]}, {entry['range'][1]}]" if entry else "-"
+
+
+def format_comparison(comparison: dict[str, Any], reports: dict[str, dict[str, Any]]) -> str:
+    """Return a Markdown table of the ratios, one row per cell and prompt size."""
+    lines = [
+        (
+            f"### Ratio against {comparison['reference']} ({comparison['mode']} probes, "
+            "above 1 means the reference is faster)"
+        ),
+        "",
+        "| Cell | Size | Prefill tok/s | Prefill ratio | Decode tok/s | Decode ratio |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, sizes in comparison["cells"].items():
+        attributes = reports[name].get("cell", {}).get("attributes", {})
+        label = f"{name} ({', '.join(f'{key}={value}' for key, value in attributes.items())})" if attributes else name
+        for size, row in sizes.items():
+            lines.append(
+                f"| {label} | {size} | {_fmt(row['prefill_tok_s'])} "
+                f"| {ratio_text(row['prefill_ratio'])} "
+                f"| {_fmt(row['decode_tok_s'])} | {ratio_text(row['decode_ratio'])} |"
+            )
+    return "\n".join(lines)
 
 
 def positive_int(value: str) -> int:
     number = int(value)
     if number <= 0:
         message = "must be a positive integer"
+        raise argparse.ArgumentTypeError(message)
+    return number
+
+
+def non_negative_int(value: str) -> int:
+    number = int(value)
+    if number < 0:
+        message = "must not be negative"
         raise argparse.ArgumentTypeError(message)
     return number
 
@@ -202,27 +337,77 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Prompt size in tokens, repeatable (default: 1000 5000 11000)",
     )
-    parser.add_argument("--repeat", type=positive_int, default=2, help="Warm repetitions per size")
+    parser.add_argument("--repeat", type=positive_int, default=2, help="Repetitions per size")
+    parser.add_argument("--mode", choices=("cold", "warm", "both"), default="both", help="Probe modes")
+    parser.add_argument("--abba", action="store_true", help="Replay the sizes in reverse after the first pass")
+    parser.add_argument("--warmup-probes", type=non_negative_int, default=0, help="Discarded probes per size")
+    parser.add_argument("--cell-name", default="", help="Name of this configuration, recorded in the report")
+    parser.add_argument(
+        "--cell-attributes",
+        default="",
+        help="Comma-separated key=value pairs that distinguish this cell, e.g. kv=q8_0,mtp=none",
+    )
     parser.add_argument("--max-tokens", type=positive_int, default=32)
     parser.add_argument("--timeout", type=positive_int, default=900)
+    parser.add_argument("--compare", nargs="+", metavar="REPORT", help="Compare recorded reports instead of probing")
+    parser.add_argument("--reference", default="R", help="Cell name every other cell is divided by")
     parser.add_argument("--output", default="bench_throughput.json")
     args = parser.parse_args(argv)
 
-    endpoint = Endpoint(args.llm_url, args.llm_model, args.timeout)
-    targets = args.token_target or [1000, 5000, 11000]
-    samples: list[Sample] = []
-    for target in targets:
-        prompt = build_prompt(target)
-        logger.info("Measuring %d target tokens (cold)", target)
-        samples.append(run_probe(endpoint, prompt, args.max_tokens, mode="cold", target_tokens=target))
-        for iteration in range(args.repeat):
-            logger.info("Measuring %d target tokens (warm %d)", target, iteration + 1)
-            samples.append(run_probe(endpoint, prompt, args.max_tokens, mode="warm", target_tokens=target))
+    if args.compare:
+        reports = {}
+        for path in args.compare:
+            report = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+            reports[report.get("cell", {}).get("name") or pathlib.Path(path).stem] = report
+        mode = args.mode if args.mode != "both" else "cold"
+        comparison = compare_reports(reports, args.reference, mode)
+        if args.output != "bench_throughput.json":
+            with pathlib.Path(args.output).open("w", encoding="utf-8") as handle:
+                json.dump(comparison, handle, indent=2)
+                handle.write("\n")
+        print(format_comparison(comparison, reports))
+        return 0
 
+    endpoint = Endpoint(args.llm_url, args.llm_model, args.timeout)
+    cell = Cell(args.cell_name, parse_attributes(args.cell_attributes))
+    targets = args.token_target or [1000, 5000, 11000]
+    prompts = {target: build_prompt(target) for target in targets}
+    samples: list[Sample] = []
+    discarded = 0
+    for target, probe_pass, probe_mode in probe_plan(targets, args.repeat, args.mode, args.abba):
+        for _ in range(args.warmup_probes):
+            run_probe(
+                endpoint,
+                prompts[target],
+                args.max_tokens,
+                mode=probe_mode,
+                target_tokens=target,
+                cell=cell.name,
+                probe_pass=probe_pass,
+                warmup=True,
+            )
+            discarded += 1
+        logger.info("Measuring %d target tokens (%s, pass %d)", target, probe_mode, probe_pass + 1)
+        samples.append(
+            run_probe(
+                endpoint,
+                prompts[target],
+                args.max_tokens,
+                mode=probe_mode,
+                target_tokens=target,
+                cell=cell.name,
+                probe_pass=probe_pass,
+            )
+        )
+
+    modes = tuple({"cold": ("cold",), "warm": ("warm",), "both": ("warm",)}[args.mode])
     report = {
+        "cell": {"name": cell.name, "attributes": cell.attributes},
         "llm_url": args.llm_url,
         "llm_model": args.llm_model,
-        "summary": summarize(samples),
+        "probe_mode": args.mode,
+        "warmup_discarded": discarded,
+        "summary": summarize(samples, modes),
         "samples": [asdict(s) for s in samples],
     }
     with pathlib.Path(args.output).open("w", encoding="utf-8") as handle:
