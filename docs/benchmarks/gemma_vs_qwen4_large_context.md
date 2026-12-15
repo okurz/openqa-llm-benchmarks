@@ -81,6 +81,11 @@ only because production gives it 64 threads and 4 slots at 65k context.
 rate (MTP), one job lost to a tool error, and its prompt-token counter runs high because the MTP draft
 work is counted there — not a sign of more input.
 
+**Prefill attribution superseded.** The ranking in this record stands, but its prefill gap is
+configuration, not the weights: GSQ-RCO ran `f16` KV and an MTP draft where the control ran
+`q8_0` KV. With matched flags the penalty is 1.15x, not the ratio this run reports
+([qwen4_flag_decomposition.md](qwen4_flag_decomposition.md)).
+
 ## Decision
 
 - **Context is not the lever.** Raising the input budget from 32k to 120k changed neither the cut

@@ -36,8 +36,9 @@ with `unknown pre-tokenizer type: 'qwen4'`. The pair is loaded with `-m` and a r
 the n-gram table, because the release ships that table as a separate file rather than as the split's
 second shard. `-fa off` was adopted on 2026-12-11 from the paired flag sweep in
 [w38_flag_tuning.md](benchmarks/w38_flag_tuning.md); the rest stays at `-t 32`, 196608 context, f16
-KV, MTP n-max 3. That flag has not been confirmed on the o3 triage line, whose model, KV type and
-thread count differ and whose record sets `-fa on`.
+KV, MTP n-max 3. That flag does not transfer to the o3 triage line: its `q8_0` V cache requires
+Flash Attention, so `-fa off` cannot run there at all, and with an `f16` V cache it showed no gain
+([benchmarks/qwen4_flag_decomposition.md](benchmarks/qwen4_flag_decomposition.md)).
 
 ## Reference verdict quality
 

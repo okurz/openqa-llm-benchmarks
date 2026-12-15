@@ -50,6 +50,11 @@ is not their failure. So `none` is mostly a reference problem, and `both` can st
 The score separates the arms by two jobs (10 vs 12), which the hand check does not confirm as a quality
 difference.
 
+**Prefill attribution superseded.** The ranking in this record stands, but its prefill gap is
+configuration, not the weights: GSQ-RCO ran `f16` KV and an MTP draft where the control ran
+`q8_0` KV. With matched flags the penalty is 1.15x, not the ratio this run reports
+([qwen4_flag_decomposition.md](qwen4_flag_decomposition.md)).
+
 ## Cost
 
 Per-arm figures over 191 answered jobs each, 0 errors:
