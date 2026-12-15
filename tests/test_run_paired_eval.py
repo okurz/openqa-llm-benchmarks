@@ -23,6 +23,7 @@ from scripts.benchmarking.run_paired_eval import (
     metrics_url,
     parse_metrics,
     row_key,
+    sample_load,
     summarise,
 )
 
@@ -269,6 +270,12 @@ class TestCounters(unittest.TestCase):
         assert metrics_url("http://w26:8082/v1/chat/completions") == "http://w26:8082/metrics"
 
     @staticmethod
+    def test_metrics_url_keeps_a_path_prefix() -> None:
+        assert (
+            metrics_url("https://gateway.example/llama/v1/chat/completions") == "https://gateway.example/llama/metrics"
+        )
+
+    @staticmethod
     def test_counters_are_parsed_without_the_prefix() -> None:
         assert parse_metrics(METRICS_BODY) == {
             "prompt_tokens_total": 1000.0,
@@ -297,6 +304,16 @@ class TestCounters(unittest.TestCase):
         assert delta["prefill_seconds"] == pytest.approx(300.0)
         assert delta["prefill_tok_s"] == pytest.approx(38.83)
         assert delta["decode_tok_s"] == pytest.approx(5.0)
+
+    @staticmethod
+    def test_a_restarted_server_yields_no_counters_instead_of_negatives() -> None:
+        delta = counter_delta(AFTER, BEFORE)
+        assert set(delta.values()) == {None}
+
+    @staticmethod
+    def test_a_load_command_is_used_for_the_investigated_host() -> None:
+        assert sample_load("echo 12.5 3.0 1.0 2/100 42") == pytest.approx(12.5)
+        assert sample_load("false") is None
 
     @staticmethod
     def test_missing_counters_yield_none_values() -> None:

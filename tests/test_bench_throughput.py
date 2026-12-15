@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import io
 import json
 import logging
@@ -273,20 +274,29 @@ class TestAttributeAndPlan(unittest.TestCase):
         assert [mode for _, _, mode in probe_plan([1000], 1, "both", abba=False)] == ["cold", "warm"]
 
 
-def report(name: str, prefill: list[float], decode: list[float], size: int = 1000) -> dict[str, Any]:
+def report(
+    name: str,
+    prefill: list[float],
+    decode: list[float],
+    size: int = 1000,
+    estimated: tuple[int, ...] = (),
+    probe_mode: str = "cold",
+) -> dict[str, Any]:
     """Return one recorded report as the compare mode reads it."""
     return {
         "cell": {"name": name, "attributes": {"kv": "q8_0"}},
+        "probe_mode": probe_mode,
         "samples": [
             {
-                "mode": "cold",
+                "mode": probe_mode,
                 "target_tokens": size,
+                "probe_pass": 0,
                 "warmup": False,
-                "estimated": False,
+                "estimated": index in estimated,
                 "prompt_per_second": prompt,
                 "predicted_per_second": produced,
             }
-            for prompt, produced in zip(prefill, decode, strict=False)
+            for index, (prompt, produced) in enumerate(zip(prefill, decode, strict=False))
         ],
     }
 
@@ -304,11 +314,46 @@ class TestCompare(unittest.TestCase):
         assert row["decode_ratio"] == {"ratio": 1.0, "range": [1.0, 1.0], "samples": 2}
 
     @staticmethod
-    def test_unequal_sample_counts_are_not_paired() -> None:
+    def test_only_the_keys_both_cells_recorded_are_paired() -> None:
         comparison = compare_reports(
             {"R": report("R", [40.0, 42.0], [4.0, 4.4]), "K": report("K", [20.0], [4.0])}, "R", "cold"
         )
+        assert comparison["cells"]["K"]["1000"]["prefill_ratio"] == {"ratio": 2.0, "range": [2.0, 2.0], "samples": 1}
+
+    @staticmethod
+    def test_a_cell_without_a_usable_probe_is_not_paired() -> None:
+        comparison = compare_reports(
+            {"R": report("R", [40.0], [4.0], estimated=(0,)), "K": report("K", [20.0], [4.0])}, "R", "cold"
+        )
         assert comparison["cells"]["K"]["1000"]["prefill_ratio"] is None
+
+    @staticmethod
+    def test_a_duplicate_cell_name_is_rejected() -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for index, name in enumerate(("R", "R")):
+                path = pathlib.Path(tmp) / f"{index}.json"
+                path.write_text(json.dumps(report(name, [40.0], [4.0])), encoding="utf-8")
+            with patch("sys.stdout", new_callable=io.StringIO), pytest.raises(SystemExit):
+                main(["--llm-model", MODEL, "--compare", f"{tmp}/0.json", f"{tmp}/1.json"])
+
+    @staticmethod
+    def test_reports_of_different_modes_are_rejected() -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (pathlib.Path(tmp) / "R.json").write_text(json.dumps(report("R", [40.0], [4.0])), encoding="utf-8")
+            (pathlib.Path(tmp) / "K.json").write_text(
+                json.dumps(report("K", [20.0], [4.0], probe_mode="warm")), encoding="utf-8"
+            )
+            with patch("sys.stdout", new_callable=io.StringIO), pytest.raises(SystemExit):
+                main(["--llm-model", MODEL, "--compare", f"{tmp}/R.json", f"{tmp}/K.json"])
+
+    def test_compare_mode_writes_its_own_default_report(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (pathlib.Path(tmp) / "R.json").write_text(json.dumps(report("R", [40.0], [4.0])), encoding="utf-8")
+            (pathlib.Path(tmp) / "K.json").write_text(json.dumps(report("K", [20.0], [4.0])), encoding="utf-8")
+            with patch("sys.stdout", new_callable=io.StringIO), contextlib.chdir(tmp):
+                code = main(["--llm-model", MODEL, "--compare", f"{tmp}/R.json", f"{tmp}/K.json"])
+            assert code == 0
+            assert (pathlib.Path(tmp) / "bench_throughput_compare.json").exists()
 
     @staticmethod
     def test_missing_reference_is_an_error() -> None:
@@ -391,10 +436,6 @@ class TestCompare(unittest.TestCase):
         assert written["summary"]["1000"] == {"prefill_tok_s": 42.5, "decode_tok_s": 21.25, "samples": 4}
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestLoadSampling(unittest.TestCase):
     """Each probe records the host load it ran under."""
 
@@ -430,3 +471,7 @@ class TestLoadSampling(unittest.TestCase):
     def test_a_failing_load_command_is_not_a_probe_failure() -> None:
         assert sample_load("false") is None
         assert sample_load(None) is None
+
+
+if __name__ == "__main__":
+    unittest.main()

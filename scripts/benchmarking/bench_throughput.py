@@ -170,6 +170,7 @@ def run_probe(
     }).encode()
     # The endpoint URL is operator-supplied (--llm-url), not untrusted input.
     request = urllib.request.Request(endpoint.url, data=body, headers={"Content-Type": "application/json"})
+    load_before = sample_load(load_command)
     start = time.monotonic()
     try:
         with urllib.request.urlopen(request, timeout=endpoint.timeout) as response:
@@ -196,7 +197,7 @@ def run_probe(
         probe_pass=probe_pass,
         warmup=warmup,
         timestamp=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        load1=sample_load(load_command),
+        load1=load_before,
     )
 
 
@@ -239,26 +240,37 @@ def summarize(samples: list[Sample], modes: tuple[str, ...] = ("warm",)) -> dict
     return summary
 
 
-def cell_values(report: dict[str, Any], mode: str) -> dict[str, dict[str, list[float]]]:
-    """Return per target size the recorded prefill and decode rates of one report."""
-    values: dict[str, dict[str, list[float]]] = {}
+def cell_values(report: dict[str, Any], mode: str) -> dict[str, dict[str, dict[tuple[int, int], float]]]:
+    """Return per target size the recorded rates of one report, keyed by pass and slot.
+
+    The key is `(probe_pass, ordinal within that pass and size)` so two cells that probed the same
+    plan line up. Dropping an estimated sample removes its key instead of shifting the following
+    ones onto a neighbour's value.
+    """
+    values: dict[str, dict[str, dict[tuple[int, int], float]]] = {}
+    ordinals: dict[tuple[str, int], int] = {}
     for row in report.get("samples", []):
-        if row.get("mode") != mode or row.get("warmup") or row.get("estimated"):
+        if row.get("mode") != mode or row.get("warmup"):
             continue
         size = str(row.get("target_tokens"))
-        entry = values.setdefault(size, {"prefill": [], "decode": []})
+        probe_pass = int(row.get("probe_pass") or 0)
+        ordinal = ordinals.get((size, probe_pass), 0)
+        ordinals[size, probe_pass] = ordinal + 1
+        key = (probe_pass, ordinal)
+        entry = values.setdefault(size, {"prefill": {}, "decode": {}})
+        if row.get("estimated"):
+            continue
         if row.get("prompt_per_second") is not None:
-            entry["prefill"].append(float(row["prompt_per_second"]))
+            entry["prefill"][key] = float(row["prompt_per_second"])
         if row.get("predicted_per_second") is not None:
-            entry["decode"].append(float(row["predicted_per_second"]))
+            entry["decode"][key] = float(row["predicted_per_second"])
     return values
 
 
-def paired_ratio(reference: list[float], other: list[float]) -> dict[str, Any] | None:
-    """Return the median ratio reference/other with the observed range, pairing by sample index."""
-    if not reference or not other or len(reference) != len(other):
-        return None
-    ratios = [left / right for left, right in zip(reference, other, strict=True) if right]
+def paired_ratio(reference: dict[tuple[int, int], float], other: dict[tuple[int, int], float]) -> dict[str, Any] | None:
+    """Return the median ratio reference/other over the probes both cells recorded."""
+    shared = sorted(set(reference) & set(other))
+    ratios = [reference[key] / other[key] for key in shared if other[key]]
     if not ratios:
         return None
     return {
@@ -283,11 +295,11 @@ def compare_reports(reports: dict[str, dict[str, Any]], reference: str, mode: st
         for size in sorted(base, key=int):
             if size not in values:
                 continue
+            prefill_values = list(values[size]["prefill"].values())
+            decode_values = list(values[size]["decode"].values())
             sizes[size] = {
-                "prefill_tok_s": round(statistics.median(values[size]["prefill"]), 2)
-                if values[size]["prefill"]
-                else None,
-                "decode_tok_s": round(statistics.median(values[size]["decode"]), 2) if values[size]["decode"] else None,
+                "prefill_tok_s": round(statistics.median(prefill_values), 2) if prefill_values else None,
+                "decode_tok_s": round(statistics.median(decode_values), 2) if decode_values else None,
                 "prefill_ratio": paired_ratio(base[size]["prefill"], values[size]["prefill"]),
                 "decode_ratio": paired_ratio(base[size]["decode"], values[size]["decode"]),
             }
@@ -355,7 +367,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repeat", type=positive_int, default=2, help="Repetitions per size")
     parser.add_argument("--mode", choices=("cold", "warm", "both"), default="both", help="Probe modes")
     parser.add_argument("--abba", action="store_true", help="Replay the sizes in reverse after the first pass")
-    parser.add_argument("--warmup-probes", type=non_negative_int, default=0, help="Discarded probes per size")
+    parser.add_argument(
+        "--warmup-probes",
+        type=non_negative_int,
+        default=0,
+        help="Discarded probes before each recorded slot (size, mode, repeat and pass)",
+    )
     parser.add_argument("--cell-name", default="", help="Name of this configuration, recorded in the report")
     parser.add_argument(
         "--cell-attributes",
@@ -371,20 +388,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=positive_int, default=900)
     parser.add_argument("--compare", nargs="+", metavar="REPORT", help="Compare recorded reports instead of probing")
     parser.add_argument("--reference", default="R", help="Cell name every other cell is divided by")
-    parser.add_argument("--output", default="bench_throughput.json")
+    parser.add_argument(
+        "--output",
+        default=None,
+        help="Report path (default: bench_throughput.json, or bench_throughput_compare.json with --compare)",
+    )
     args = parser.parse_args(argv)
 
     if args.compare:
-        reports = {}
+        reports: dict[str, Any] = {}
         for path in args.compare:
             report = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
-            reports[report.get("cell", {}).get("name") or pathlib.Path(path).stem] = report
-        mode = args.mode if args.mode != "both" else "cold"
+            name = report.get("cell", {}).get("name") or pathlib.Path(path).stem
+            if name in reports:
+                parser.error(f"duplicate cell name {name!r}; give each report its own --cell-name")
+            reports[name] = report
+        modes = {str(report.get("probe_mode", "cold")) for report in reports.values()}
+        if len(modes) != 1:
+            parser.error(f"reports disagree on probe mode: {sorted(modes)}")
+        mode = modes.pop()
+        if args.reference not in reports:
+            parser.error(f"--reference {args.reference!r} not among {sorted(reports)}")
         comparison = compare_reports(reports, args.reference, mode)
-        if args.output != "bench_throughput.json":
-            with pathlib.Path(args.output).open("w", encoding="utf-8") as handle:
-                json.dump(comparison, handle, indent=2)
-                handle.write("\n")
+        output = pathlib.Path(args.output or "bench_throughput_compare.json")
+        with output.open("w", encoding="utf-8") as handle:
+            json.dump(comparison, handle, indent=2)
+            handle.write("\n")
         print(format_comparison(comparison, reports))
         return 0
 
@@ -405,6 +434,7 @@ def main(argv: list[str] | None = None) -> int:
                 cell=cell.name,
                 probe_pass=probe_pass,
                 warmup=True,
+                load_command=args.load_command,
             )
             discarded += 1
         logger.info("Measuring %d target tokens (%s, pass %d)", target, probe_mode, probe_pass + 1)
@@ -431,7 +461,7 @@ def main(argv: list[str] | None = None) -> int:
         "summary": summarize(samples, modes),
         "samples": [asdict(s) for s in samples],
     }
-    with pathlib.Path(args.output).open("w", encoding="utf-8") as handle:
+    with pathlib.Path(args.output or "bench_throughput.json").open("w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2)
         handle.write("\n")
     # The Markdown table is the command's stdout output, consumed by callers.

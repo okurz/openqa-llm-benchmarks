@@ -16,6 +16,7 @@ import hashlib
 import json
 import logging
 import statistics
+import subprocess
 import sys
 import time
 import urllib.error
@@ -69,13 +70,37 @@ def load1(path: str = "/proc/loadavg") -> float | None:
 
 
 def metrics_url(chat_url: str) -> str | None:
-    """Return the server's `/metrics` endpoint for a chat completions URL."""
+    """Return the server's `/metrics` endpoint for a chat completions URL, keeping any path prefix."""
     parts = urllib.parse.urlsplit(chat_url)
     if not parts.scheme or not parts.netloc:
         return None
-    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, "/metrics", "", ""))
+    base = parts.path
+    for suffix in ("/v1/chat/completions", "/chat/completions"):
+        if base.endswith(suffix):
+            base = base[: -len(suffix)]
+            break
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, f"{base}/metrics", "", ""))
 
 
+def sample_load(command: str | None) -> float | None:
+    """Return the investigated host's 1-minute load, from a command or from the local `/proc`."""
+    if not command:
+        return load1()
+    try:
+        completed = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30, check=False)
+        return float(completed.stdout.split()[0])
+    except (OSError, IndexError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+EMPTY_COUNTERS: dict[str, float | None] = dict.fromkeys((
+    "prompt_tokens",
+    "predicted_tokens",
+    "prefill_seconds",
+    "decode_seconds",
+    "prefill_tok_s",
+    "decode_tok_s",
+))
 COUNTER_NAMES = (
     "prompt_tokens_total",
     "prompt_seconds_total",
@@ -117,18 +142,14 @@ def metrics_counters(chat_url: str, timeout: int = 5) -> dict[str, float] | None
 def counter_delta(before: dict[str, float] | None, after: dict[str, float] | None) -> dict[str, float | None]:
     """Return one row's prompt and predicted work, with the rates the server reports for it."""
     if not before or not after:
-        return dict.fromkeys((
-            "prompt_tokens",
-            "predicted_tokens",
-            "prefill_seconds",
-            "decode_seconds",
-            "prefill_tok_s",
-            "decode_tok_s",
-        ))
+        return EMPTY_COUNTERS.copy()
     prompt = after.get("prompt_tokens_total", 0.0) - before.get("prompt_tokens_total", 0.0)
     predicted = after.get("tokens_predicted_total", 0.0) - before.get("tokens_predicted_total", 0.0)
     prompt_sec = after.get("prompt_seconds_total", 0.0) - before.get("prompt_seconds_total", 0.0)
     predicted_sec = after.get("tokens_predicted_seconds_total", 0.0) - before.get("tokens_predicted_seconds_total", 0.0)
+    if min(prompt, predicted, prompt_sec, predicted_sec) < 0:
+        # A restarted server resets its counters, so the row has no measurable work.
+        return EMPTY_COUNTERS.copy()
     return {
         "prompt_tokens": round(prompt, 1),
         "predicted_tokens": round(predicted, 1),
@@ -168,6 +189,7 @@ class PairRun:
     seed: int
     output: str
     metadata: dict[str, Any]
+    load_command: str | None = None
 
 
 def run_pairs(
@@ -209,7 +231,7 @@ def run_pairs(
                 "arm_order": order,
                 "started_at": round(started, 3),
                 "finished_at": round(time.time(), 3),
-                "load1": load1(),
+                "load1": sample_load(config.load_command),
                 "counters": counter_delta(before, after),
             }
             rows[job_id, arm] = row
@@ -281,6 +303,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--llm-timeout", type=positive_int, default=DEFAULT_LLM_TIMEOUT_SEC)
     parser.add_argument("--retries", type=positive_int, default=DEFAULT_RETRIES)
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="Fixes the per-job arm order")
+    parser.add_argument(
+        "--load-command",
+        default=None,
+        help="Shell command printing the investigated host's loadavg (default: this host's /proc/loadavg)",
+    )
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--limit", type=positive_int, default=None)
     parser.add_argument(
@@ -330,8 +357,11 @@ def main(argv: list[str] | None = None) -> int:
         "job_timeout": args.job_timeout,
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "warmup_jobs": args.warmup_jobs,
+        "load_command": args.load_command,
     }
-    config = PairRun(settings=settings, seed=args.seed, output=args.output, metadata=metadata)
+    config = PairRun(
+        settings=settings, seed=args.seed, output=args.output, metadata=metadata, load_command=args.load_command
+    )
     recorded = load_rows(args.output)
     if not recorded:
         warm_up(entries[: args.warmup_jobs], settings)
