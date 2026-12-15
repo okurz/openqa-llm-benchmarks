@@ -30,6 +30,7 @@ from scripts.benchmarking.bench_throughput import (
     positive_int,
     probe_plan,
     run_probe,
+    sample_load,
     summarize,
 )
 
@@ -392,3 +393,40 @@ class TestCompare(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLoadSampling(unittest.TestCase):
+    """Each probe records the host load it ran under."""
+
+    @staticmethod
+    def test_load_command_is_sampled_per_probe() -> None:
+        logging.disable(logging.CRITICAL)
+        with tempfile.TemporaryDirectory() as tmp:
+            output = str(pathlib.Path(tmp) / "R.json")
+            with (
+                patch(URLOPEN, return_value=response(TIMINGS_PAYLOAD)),
+                patch("sys.stdout", new_callable=io.StringIO),
+            ):
+                code = main([
+                    "--llm-model",
+                    MODEL,
+                    "--token-target",
+                    "1000",
+                    "--repeat",
+                    "1",
+                    "--mode",
+                    "cold",
+                    "--load-command",
+                    "echo 12.5 3.0 1.0 2/100 42",
+                    "--output",
+                    output,
+                ])
+            logging.disable(logging.NOTSET)
+            written = json.loads(pathlib.Path(output).read_text(encoding="utf-8"))
+        assert code == 0
+        assert [row["load1"] for row in written["samples"]] == [pytest.approx(12.5)]
+
+    @staticmethod
+    def test_a_failing_load_command_is_not_a_probe_failure() -> None:
+        assert sample_load("false") is None
+        assert sample_load(None) is None

@@ -14,6 +14,7 @@ import json
 import logging
 import pathlib
 import statistics
+import subprocess
 import sys
 import time
 import urllib.error
@@ -57,6 +58,7 @@ class Sample:
     probe_pass: int = 0
     warmup: bool = False
     timestamp: str = ""
+    load1: float | None = None
 
 
 @dataclass(frozen=True)
@@ -83,6 +85,17 @@ def parse_attributes(text: str) -> dict[str, str]:
         key, _, value = item.partition("=")
         attributes[key.strip()] = value.strip()
     return attributes
+
+
+def sample_load(command: str | None) -> float | None:
+    """Return the 1-minute load average of the probed host, or None without a command."""
+    if not command:
+        return None
+    try:
+        completed = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30, check=False)
+        return float(completed.stdout.split()[0])
+    except (OSError, IndexError, ValueError, subprocess.SubprocessError):
+        return None
 
 
 def probe_plan(sizes: list[int], repeats: int, mode: str, abba: bool) -> list[tuple[int, int, str]]:
@@ -140,6 +153,7 @@ def run_probe(
     cell: str = "",
     probe_pass: int = 0,
     warmup: bool = False,
+    load_command: str | None = None,
 ) -> Sample:
     """POST one completion request and return its throughput sample.
 
@@ -182,6 +196,7 @@ def run_probe(
         probe_pass=probe_pass,
         warmup=warmup,
         timestamp=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        load1=sample_load(load_command),
     )
 
 
@@ -347,6 +362,11 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="Comma-separated key=value pairs that distinguish this cell, e.g. kv=q8_0,mtp=none",
     )
+    parser.add_argument(
+        "--load-command",
+        default=None,
+        help="Shell command printing the probed host's loadavg, sampled before each probe",
+    )
     parser.add_argument("--max-tokens", type=positive_int, default=32)
     parser.add_argument("--timeout", type=positive_int, default=900)
     parser.add_argument("--compare", nargs="+", metavar="REPORT", help="Compare recorded reports instead of probing")
@@ -397,6 +417,7 @@ def main(argv: list[str] | None = None) -> int:
                 target_tokens=target,
                 cell=cell.name,
                 probe_pass=probe_pass,
+                load_command=args.load_command,
             )
         )
 
