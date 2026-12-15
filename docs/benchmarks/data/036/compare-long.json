@@ -1,0 +1,50 @@
+{
+  "reference": "R",
+  "mode": "cold",
+  "cells": {
+    "Gq": {
+      "33000": {
+        "prefill_tok_s": 136.25,
+        "decode_tok_s": 25.21,
+        "prefill_ratio": {
+          "ratio": 1.35,
+          "range": [
+            1.35,
+            1.35
+          ],
+          "samples": 1
+        },
+        "decode_ratio": {
+          "ratio": 0.878,
+          "range": [
+            0.878,
+            0.878
+          ],
+          "samples": 1
+        }
+      }
+    },
+    "M": {
+      "33000": {
+        "prefill_tok_s": 133.59,
+        "decode_tok_s": 22.5,
+        "prefill_ratio": {
+          "ratio": 1.376,
+          "range": [
+            1.376,
+            1.376
+          ],
+          "samples": 1
+        },
+        "decode_ratio": {
+          "ratio": 0.984,
+          "range": [
+            0.984,
+            0.984
+          ],
+          "samples": 1
+        }
+      }
+    }
+  }
+}

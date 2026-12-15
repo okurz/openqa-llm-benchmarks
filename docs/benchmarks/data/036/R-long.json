@@ -1,0 +1,39 @@
+{
+  "cell": {
+    "name": "R",
+    "attributes": {
+      "kv": "q8_0",
+      "mtp": "none",
+      "fa": "on",
+      "weights": "ud"
+    }
+  },
+  "llm_url": "http://w26:8082/v1/completions",
+  "llm_model": "R",
+  "probe_mode": "cold",
+  "warmup_discarded": 0,
+  "summary": {
+    "33000": {
+      "prefill_tok_s": 183.88,
+      "decode_tok_s": 22.13,
+      "samples": 1
+    }
+  },
+  "samples": [
+    {
+      "mode": "cold",
+      "target_tokens": 33000,
+      "wall_sec": 293.87,
+      "prompt_tokens": 53507,
+      "prompt_per_second": 183.87838059089964,
+      "predicted_tokens": 64,
+      "predicted_per_second": 22.12910046962869,
+      "estimated": false,
+      "cell": "R",
+      "probe_pass": 0,
+      "warmup": false,
+      "timestamp": "2026-12-15T16:33:06Z",
+      "load1": 58.66
+    }
+  ]
+}

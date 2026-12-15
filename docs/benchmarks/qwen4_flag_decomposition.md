@@ -69,6 +69,10 @@ coding line, a different model, KV type, thread count and build.
   tok/s on 64 threads. A cheaper prompt (fewer log lines) or a faster prefill path would move a job by
   tens of seconds; swapping quants by 13 % does not.
 
+## Data
+
+The recorded probe reports and the three comparisons are in [data/036/](data/036/) as the harness wrote them.
+
 ## Limits
 
 - **The host was not idle.** Production served `:8080` throughout; `load1` sat at 47-62 while the matrix

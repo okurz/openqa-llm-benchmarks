@@ -1,0 +1,124 @@
+{
+  "cell": {
+    "name": "Koff",
+    "attributes": {
+      "kv": "f16",
+      "mtp": "none",
+      "fa": "off",
+      "weights": "ud"
+    }
+  },
+  "llm_url": "http://w26:8082/v1/completions",
+  "llm_model": "Koff",
+  "probe_mode": "cold",
+  "warmup_discarded": 0,
+  "summary": {
+    "1700": {
+      "prefill_tok_s": 199.22,
+      "decode_tok_s": 25.32,
+      "samples": 2
+    },
+    "5200": {
+      "prefill_tok_s": 146.36,
+      "decode_tok_s": 19.73,
+      "samples": 2
+    },
+    "13000": {
+      "prefill_tok_s": 146.03,
+      "decode_tok_s": 18.13,
+      "samples": 2
+    }
+  },
+  "samples": [
+    {
+      "mode": "cold",
+      "target_tokens": 1700,
+      "wall_sec": 16.51,
+      "prompt_tokens": 2785,
+      "prompt_per_second": 198.72109241372775,
+      "predicted_tokens": 64,
+      "predicted_per_second": 25.369345454779747,
+      "estimated": false,
+      "cell": "Koff",
+      "probe_pass": 0,
+      "warmup": false,
+      "timestamp": "2026-12-15T17:00:28Z",
+      "load1": 0.24
+    },
+    {
+      "mode": "cold",
+      "target_tokens": 5200,
+      "wall_sec": 81.98,
+      "prompt_tokens": 8459,
+      "prompt_per_second": 108.10323801722126,
+      "predicted_tokens": 64,
+      "predicted_per_second": 16.901276958542777,
+      "estimated": false,
+      "cell": "Koff",
+      "probe_pass": 0,
+      "warmup": false,
+      "timestamp": "2026-12-15T17:01:50Z",
+      "load1": 13.21
+    },
+    {
+      "mode": "cold",
+      "target_tokens": 13000,
+      "wall_sec": 164.77,
+      "prompt_tokens": 21096,
+      "prompt_per_second": 130.79268177002226,
+      "predicted_tokens": 64,
+      "predicted_per_second": 18.157362075380725,
+      "estimated": false,
+      "cell": "Koff",
+      "probe_pass": 0,
+      "warmup": false,
+      "timestamp": "2026-12-15T17:04:35Z",
+      "load1": 84.68
+    },
+    {
+      "mode": "cold",
+      "target_tokens": 13000,
+      "wall_sec": 134.3,
+      "prompt_tokens": 21096,
+      "prompt_per_second": 161.26840382204588,
+      "predicted_tokens": 64,
+      "predicted_per_second": 18.09919912480317,
+      "estimated": false,
+      "cell": "Koff",
+      "probe_pass": 1,
+      "warmup": false,
+      "timestamp": "2026-12-15T17:06:49Z",
+      "load1": 70.64
+    },
+    {
+      "mode": "cold",
+      "target_tokens": 5200,
+      "wall_sec": 48.69,
+      "prompt_tokens": 8459,
+      "prompt_per_second": 184.62513306148765,
+      "predicted_tokens": 64,
+      "predicted_per_second": 22.564534568866957,
+      "estimated": false,
+      "cell": "Koff",
+      "probe_pass": 1,
+      "warmup": false,
+      "timestamp": "2026-12-15T17:07:38Z",
+      "load1": 58.87
+    },
+    {
+      "mode": "cold",
+      "target_tokens": 1700,
+      "wall_sec": 32.9,
+      "prompt_tokens": 2785,
+      "prompt_per_second": 199.72735244218504,
+      "predicted_tokens": 64,
+      "predicted_per_second": 25.276892306396057,
+      "estimated": false,
+      "cell": "Koff",
+      "probe_pass": 1,
+      "warmup": false,
+      "timestamp": "2026-12-15T17:08:12Z",
+      "load1": 52.07
+    }
+  ]
+}

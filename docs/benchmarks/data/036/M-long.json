@@ -1,0 +1,39 @@
+{
+  "cell": {
+    "name": "M",
+    "attributes": {
+      "kv": "q8_0",
+      "mtp": "draft-mtp",
+      "fa": "on",
+      "weights": "ud"
+    }
+  },
+  "llm_url": "http://w26:8082/v1/completions",
+  "llm_model": "M",
+  "probe_mode": "cold",
+  "warmup_discarded": 0,
+  "summary": {
+    "33000": {
+      "prefill_tok_s": 133.59,
+      "decode_tok_s": 22.5,
+      "samples": 1
+    }
+  },
+  "samples": [
+    {
+      "mode": "cold",
+      "target_tokens": 33000,
+      "wall_sec": 403.36,
+      "prompt_tokens": 53507,
+      "prompt_per_second": 133.59039687303348,
+      "predicted_tokens": 64,
+      "predicted_per_second": 22.4964086090542,
+      "estimated": false,
+      "cell": "M",
+      "probe_pass": 0,
+      "warmup": false,
+      "timestamp": "2026-12-15T16:39:55Z",
+      "load1": 63.42
+    }
+  ]
+}
