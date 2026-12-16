@@ -1,0 +1,316 @@
+{
+  "reference": "R",
+  "mode": "cold",
+  "cells": {
+    "Q3K": {
+      "1700": {
+        "prefill_tok_s": 162.4,
+        "decode_tok_s": 24.15,
+        "prefill_ratio": {
+          "ratio": 1.19,
+          "range": [
+            1.163,
+            1.218
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.967,
+          "range": [
+            0.967,
+            0.967
+          ],
+          "samples": 2
+        }
+      },
+      "5200": {
+        "prefill_tok_s": 159.1,
+        "decode_tok_s": 24.26,
+        "prefill_ratio": {
+          "ratio": 1.21,
+          "range": [
+            1.207,
+            1.212
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.958,
+          "range": [
+            0.958,
+            0.959
+          ],
+          "samples": 2
+        }
+      },
+      "13000": {
+        "prefill_tok_s": 156.95,
+        "decode_tok_s": 23.94,
+        "prefill_ratio": {
+          "ratio": 1.201,
+          "range": [
+            1.199,
+            1.202
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.949,
+          "range": [
+            0.949,
+            0.949
+          ],
+          "samples": 2
+        }
+      }
+    },
+    "Q3Km": {
+      "1700": {
+        "prefill_tok_s": 154.41,
+        "decode_tok_s": 47.6,
+        "prefill_ratio": {
+          "ratio": 1.252,
+          "range": [
+            1.228,
+            1.276
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.491,
+          "range": [
+            0.489,
+            0.492
+          ],
+          "samples": 2
+        }
+      },
+      "5200": {
+        "prefill_tok_s": 149.56,
+        "decode_tok_s": 32.93,
+        "prefill_ratio": {
+          "ratio": 1.287,
+          "range": [
+            1.273,
+            1.301
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.706,
+          "range": [
+            0.704,
+            0.708
+          ],
+          "samples": 2
+        }
+      },
+      "13000": {
+        "prefill_tok_s": 146.83,
+        "decode_tok_s": 45.47,
+        "prefill_ratio": {
+          "ratio": 1.283,
+          "range": [
+            1.274,
+            1.293
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.5,
+          "range": [
+            0.5,
+            0.5
+          ],
+          "samples": 2
+        }
+      }
+    },
+    "Q4KS": {
+      "1700": {
+        "prefill_tok_s": 147.35,
+        "decode_tok_s": 18.97,
+        "prefill_ratio": {
+          "ratio": 1.355,
+          "range": [
+            1.097,
+            1.612
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 1.304,
+          "range": [
+            0.995,
+            1.614
+          ],
+          "samples": 2
+        }
+      },
+      "5200": {
+        "prefill_tok_s": 143.23,
+        "decode_tok_s": 23.66,
+        "prefill_ratio": {
+          "ratio": 1.385,
+          "range": [
+            1.148,
+            1.622
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.983,
+          "range": [
+            0.98,
+            0.986
+          ],
+          "samples": 2
+        }
+      },
+      "13000": {
+        "prefill_tok_s": 162.54,
+        "decode_tok_s": 23.16,
+        "prefill_ratio": {
+          "ratio": 1.16,
+          "range": [
+            1.137,
+            1.183
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.981,
+          "range": [
+            0.978,
+            0.984
+          ],
+          "samples": 2
+        }
+      }
+    },
+    "Q4KSm": {
+      "1700": {
+        "prefill_tok_s": 156.12,
+        "decode_tok_s": 46.76,
+        "prefill_ratio": {
+          "ratio": 1.239,
+          "range": [
+            1.187,
+            1.291
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.499,
+          "range": [
+            0.499,
+            0.499
+          ],
+          "samples": 2
+        }
+      },
+      "5200": {
+        "prefill_tok_s": 151.61,
+        "decode_tok_s": 31.74,
+        "prefill_ratio": {
+          "ratio": 1.269,
+          "range": [
+            1.259,
+            1.28
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.733,
+          "range": [
+            0.718,
+            0.747
+          ],
+          "samples": 2
+        }
+      },
+      "13000": {
+        "prefill_tok_s": 149.86,
+        "decode_tok_s": 44.74,
+        "prefill_ratio": {
+          "ratio": 1.258,
+          "range": [
+            1.251,
+            1.264
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.508,
+          "range": [
+            0.506,
+            0.51
+          ],
+          "samples": 2
+        }
+      }
+    },
+    "R3": {
+      "1700": {
+        "prefill_tok_s": 197.52,
+        "decode_tok_s": 23.22,
+        "prefill_ratio": {
+          "ratio": 0.979,
+          "range": [
+            0.968,
+            0.989
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 1.006,
+          "range": [
+            1.003,
+            1.009
+          ],
+          "samples": 2
+        }
+      },
+      "5200": {
+        "prefill_tok_s": 194.13,
+        "decode_tok_s": 23.26,
+        "prefill_ratio": {
+          "ratio": 0.991,
+          "range": [
+            0.987,
+            0.996
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.999,
+          "range": [
+            0.994,
+            1.005
+          ],
+          "samples": 2
+        }
+      },
+      "13000": {
+        "prefill_tok_s": 189.0,
+        "decode_tok_s": 22.74,
+        "prefill_ratio": {
+          "ratio": 0.997,
+          "range": [
+            0.986,
+            1.008
+          ],
+          "samples": 2
+        },
+        "decode_ratio": {
+          "ratio": 0.999,
+          "range": [
+            0.998,
+            1.001
+          ],
+          "samples": 2
+        }
+      }
+    }
+  }
+}

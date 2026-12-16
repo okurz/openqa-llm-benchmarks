@@ -57,6 +57,37 @@ deployed flags cannot take `-fa off` at all; with an `f16` V cache the cell (Kof
 gain over `f16` + `-fa on` (K2) and stays below the deployed line. Plan 033's premise came from w38's
 coding line, a different model, KV type, thread count and build.
 
+## Newer upstream builds, 2026-12-16
+
+The GSQ-RCO repository published seven more builds and a Q8_0 n-gram table on 2026-12-15/16, and its
+README now recommends `Q3_K` for a "speed and quality balance". The two K builds that could plausibly
+change the prefill bound were probed the same way, against the same reference cell in a second session
+whose own reference (`R3`) reproduced `R` within 2 %. The n-gram table was not re-downloaded: the
+README states its type "changes neither VRAM nor speed".
+
+| Cell (production flags otherwise) | 5.2k prefill | 13k prefill | vs R | 13k decode | vs R | per job |
+|---|---|---|---|---|---|---|
+| R | 192 | 188 | — | 22.7 | — | **84.4 s** |
+| Q3_K | 159 | 157 | 0.83 | 23.9 | 0.95 | 97.4 s (+15.4 %) |
+| Q3_K + MTP | 150 | 147 | 0.78 | 45.5 | 0.50 | 96.3 s (+14.1 %) |
+| Q4_K_S | 143 | 163 | 0.74-0.87 | 23.2 | 0.98 | 95.1 s (+12.7 %) |
+| Q4_K_S + MTP | 152 | 150 | 0.79 | 44.7 | 0.51 | 94.5 s (+12.0 %) |
+| `IQ3_XXS` (the build measured above) | 165 | 161 | 0.87 | 25.4 | 1.12 | 94.5 s (+11.6 %) |
+
+**No build reaches the bound that would make it win.** A GSQ-RCO build needs ≥ 183 tok/s prefill at 13k
+with ~25 decode to match the deployed line's 84 s per job; the best measured is `IQ3_XXS` at 161. The
+K builds read more weight bytes per token and their scalar dequant does not buy that back: `Q3_K` is
+17 % slower to prefill than `UD-Q4_K_M`, and `Q4_K_S` 13 %. The README's recommendation ranks quality per
+gigabyte, not CPU prefill.
+
+MTP behaves the same as above: it doubles decode (0.50 against R) and costs 6-9 % prefill on the K
+builds, which is not enough prefill loss to matter and not enough decode gain to pay for the prefill
+these weights still cost. Adding it lands every K build at 94-97 s per job against 84 s for the deployed
+line.
+
+`Q4_K_S` is the noisiest cell here (its 5.2k probe is lower than its 13k probe, and one 1.7k decode
+sample is an outlier); it was measured at `load1` 56-66 while the reference sat at 33-48.
+
 ## What this changes
 
 - **031 and 032's prefill attribution is superseded.** Their within-run rankings stand; the cause of the
@@ -65,7 +96,7 @@ coding line, a different model, KV type, thread count and build.
 - **Production flags stay.** No cell beat the deployed line on the tool's prompt shape, so no rollout is
   proposed. `--spec-type draft-mtp` and an `f16` KV cache are both negatives here.
 - **GSQ-RCO stays on w38 for coding**, where decode-heavy interactive use is the workload its draft head
-  was tuned for.
+  was tuned for, and its newer K builds do not change the o3 bound either.
 - **The open lever is prefill**, not the model: 82 % of a job's model time is prompt processing at 185
   tok/s on 64 threads. A cheaper prompt (fewer log lines) or a faster prefill path would move a job by
   tens of seconds; swapping quants by 13 % does not.
