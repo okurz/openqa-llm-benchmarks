@@ -6,21 +6,24 @@ measurement records are beside it under `docs/benchmarks/` and `scripts/benchmar
 
 ## Current state
 
-Production runs `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` on the dedicated workers w26/w27 from the pinned
-runner image `60d87f234f86` (build `b12977-1579b0254`, the first build that carries the `qwen4exp`
-architecture), 64 threads, 131072 context, `q8_0` KV cache, `--cache-ram 65536`, `--no-mmproj`,
-`--jinja`, `--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0`. The model is loaded by path from
-`/opt/llm/models/qwen4/`, both shards, so a restart cannot start a 35.18 GB download inside the unit's
-`TimeoutStartSec`.
+Production runs `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` on the dedicated workers w26/w27 from the
+`openqa-llm-server.service` system unit shipped by `openQA-llm-server` (openQA PR 8263), 64 threads,
+131072 context, `q8_0` KV cache, `--cache-ram 65536`, `--no-mmproj`, `--jinja`, `--temp 1.0 --top-p 0.95
+--top-k 20 --min-p 0`. The unit uses the floating `ghcr.io/ggml-org/llama.cpp:server` tag; on 2026-12-18
+both hosts ran build `b13449`, newer than the `b12977` floor that carries the `qwen4exp` architecture.
+The model is loaded by path from `/opt/llm/models/qwen4/`, both shards, so a restart cannot start a
+35.18 GB download inside the unit's `TimeoutStartSec`. The hand-maintained rootless quadlet was removed
+from `/home/llama/.config/containers/systemd/` on both hosts on 2026-12-18, backup kept in
+`/home/llama/llama-server.container.bak-2026-12-05`.
 
 The switch ran on 2026-12-14, w26 at 17:40 UTC and w27 at 19:31 UTC, each after a spare-port rehearsal
 and a byte-exact pre-pull. Seven investigations that landed within the next four hours were read against
 their jobs and judged correct, one of them answered by w27 while it still ran Gemma; that is the first
 production evidence for the model, not a new ranking.
 
-The 131072 context is capacity, not behaviour: `openqa-llm-investigate` still cuts its prompt to a
-32768-token budget and the gateway keeps its 600 s `proxy_read_timeout`, so today's requests send the
-same tokens as before.
+The 131072 context is capacity: `openqa-llm-investigate` cuts its prompt to a 49152-token default
+budget since 2026-12-18 (os-autoinst-scripts PR 866, raised from 32768) and the gateway keeps its
+600 s `proxy_read_timeout`.
 
 The 51.2% reference below was measured on runner build `b8740`; on `b12977` the same-build control
 scored 42.9%, which is the figure the Qwen4 60.7% is paired against. The 56.0% and 41.7% baselines are
